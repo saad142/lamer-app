@@ -410,37 +410,6 @@ async function init() {
     } catch (e) { console.error(e); status('مشكلة: ' + e.message); }
   });
 
-  const previewPng = async () => {
-    const bytes = await buildSheet({ forPrint: false });
-    const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
-    const page = await pdf.getPage(1);
-    const vp = page.getViewport({ scale: 150 / 72 }); // 150 dpi
-    const c = document.createElement('canvas');
-    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-    await page.render({ canvasContext: ctx, viewport: vp }).promise;
-    return new Promise((res) => c.toBlob(res, 'image/png'));
-  };
-  $('dlPreview').addEventListener('click', async () => {
-    try {
-      status('بتتعمل الصورة…');
-      const blob = await previewPng();
-      download(new Uint8Array(await blob.arrayBuffer()), `lamer-${state.tpl.id}-preview.png`, 'image/png');
-      status('✅ الصورة اتعملت');
-    } catch (e) { console.error(e); status('مشكلة: ' + e.message); }
-  });
-  if (navigator.canShare) {
-    $('share').hidden = false;
-    $('share').addEventListener('click', async () => {
-      try {
-        const blob = await previewPng();
-        const f = new File([blob], `lamer-${state.tpl.id}.png`, { type: 'image/png' });
-        if (navigator.canShare({ files: [f] })) await navigator.share({ files: [f], title: 'la mer' });
-        else status('المشاركة مش مدعومة هنا، استخدم زرار الصورة.');
-      } catch (e) { if (e.name !== 'AbortError') status('مشكلة: ' + e.message); }
-    });
-  }
   window.addEventListener('resize', debounce(() => { if (state.src.pdf) drawCropBox(); renderPreview(); }, 250));
 }
 

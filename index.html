@@ -5,13 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0f3d4a">
   <title>la mer – شيتات الطباعة</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="la mer">
   <link rel="stylesheet" href="style.css">
   <script src="lib/pdf-lib.min.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <header class="top">
-    <h1>la mer</h1>
+    <h1><img src="icons/icon-192.png" alt="" class="logo"> la mer</h1>
     <p>اعمل شيت A4 جاهز للطباعة من التليفون</p>
   </header>
 
@@ -80,7 +85,7 @@
     <!-- 5 -->
     <section class="card" id="previewCard" hidden>
       <h2><span class="num">5</span> المعاينة</h2>
-      <p class="hint">دي شكل الصورة للزبون (مش مقلوبة). الخط السماوي بيظهر هنا بس.</p>
+      <p class="hint">دي شكل الصورة للزبون (مش مقلوبة)، خد منها screenshot وابعتها. الخط السماوي بيظهر هنا بس.</p>
       <canvas id="cellCanvas" class="preview"></canvas>
       <details>
         <summary>الشيت كله</summary>
@@ -92,8 +97,6 @@
     <section class="card" id="exportCard" hidden>
       <h2><span class="num">6</span> التحميل</h2>
       <button id="dlPrint" class="btn big primary">🖨️ PDF للطباعة (A4)</button>
-      <button id="dlPreview" class="btn big">🖼️ صورة للزبون</button>
-      <button id="share" class="btn big ghost" hidden>📤 ابعت (واتساب …)</button>
       <p id="status" class="hint"></p>
     </section>
   </main>
