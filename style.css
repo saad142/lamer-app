@@ -129,3 +129,34 @@ textarea { font-size: 18px; resize: vertical; }
 #previewOverlay { position: fixed; inset: 0; z-index: 30; background: #fff; overflow: auto; padding: 8px; }
 .pvHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
 #previewCanvas { display: block; margin: 0 auto; }
+
+/* ---------- v3 layout: steps, big buttons, sheets grid ---------- */
+.ib { display: inline-grid; place-items: center; color: var(--brand); }
+.ib:disabled { opacity: .35; }
+.steps { display: flex; gap: 4px; padding: 6px 8px; background: #fff; border-bottom: 1px solid var(--line); }
+.steps button { flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; border: 0; background: var(--bg);
+  border-radius: 999px; padding: 6px 4px; font-size: 13px; color: var(--muted); }
+.steps button b { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #fff; font-size: 12px; }
+.steps button.done { color: var(--brand); }
+.steps button.done b { background: var(--brand); color: #fff; }
+.steps button.now { background: var(--accent); color: #fff; font-weight: 700; }
+.steps button.now b { background: #fff; color: var(--accent); }
+.big { display: flex; gap: 6px; }
+.big button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; border: 1px solid var(--line);
+  background: #fbfaf8; border-radius: 14px; padding: 10px 2px; font-size: 13px; color: var(--ink); }
+.big button svg { color: var(--brand); }
+.big button.gold { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.big button.gold svg { color: #fff; }
+.big button.danger, .grid3 button.danger { color: #b3261e; }
+.big button.danger svg, .grid3 button.danger svg { color: #b3261e; }
+.row2 { display: flex; gap: 8px; margin-top: 8px; }
+.row2 .btn { flex: 1; min-height: 48px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.grid3 button { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fbfaf8;
+  border-radius: 14px; padding: 12px 4px; font-size: 13px; min-height: 76px; }
+.grid3 button svg { color: var(--brand); }
+.grid3 button.on { background: var(--brand); color: #fff; }
+.grid3 button.on svg { color: #fff; }
+.badge { position: absolute; top: 10px; right: 10px; background: var(--brand); color: #fff; font-size: 12px; padding: 4px 10px; border-radius: 999px; }
+.itemHead .grow small { color: var(--muted); }
+.panel { max-height: none; }

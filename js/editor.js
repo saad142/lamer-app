@@ -4,6 +4,7 @@
 import { MM, loadBytes, rememberBytes, rasterPdf, inkBox, pdfjsDoc, textToPdfContent, contentToPdfBytes,
   exportPdf, parseSvgPath, hexToRgb, rgbToCmyk } from './pdfutil.js';
 import { uid, putBlob, saveProject } from './store.js';
+import { fillIcons } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -60,8 +61,34 @@ export function instancesOf(pg, it, mirror) {
   return out;
 }
 
+// ---------------- undo / redo (snapshots of the pages)
+let hist = [], histIdx = -1, previewSeen = false, exported = false;
+const snap = () => JSON.stringify({ pages: doc.pages, mirror: !!doc.mirror });
+function resetHistory() { hist = [snap()]; histIdx = 0; }
+function pushHistory() {
+  const sn = snap();
+  if (hist[histIdx] === sn) return;
+  hist = hist.slice(0, histIdx + 1); hist.push(sn);
+  if (hist.length > 60) hist.shift();
+  histIdx = hist.length - 1;
+}
+function restore(i) {
+  histIdx = i;
+  const o = JSON.parse(hist[i]);
+  doc.pages = o.pages; doc.mirror = o.mirror;
+  pageIdx = Math.min(pageIdx, doc.pages.length - 1);
+  sel.clear();
+  renderPageTabs();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => saveProject(doc).catch(console.error), 600);
+  draw(); updatePanel();
+}
+const undo = () => histIdx > 0 && restore(histIdx - 1);
+const redo = () => histIdx < hist.length - 1 && restore(histIdx + 1);
+
 let saveTimer = null;
 function changed() {
+  pushHistory();
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => saveProject(doc).catch(console.error), 600);
   draw();
@@ -77,6 +104,15 @@ function placeInFirstCell(it) {
   it.cx = r2(c.x + tb.x + tb.w / 2);
   it.cy = r2(c.y + tb.y + tb.h / 2);
 }
+// zoom so one bead / bar fills most of the screen (used when something new is added)
+function zoomToCell(c) {
+  const st = $('stage');
+  const W = st.clientWidth, H = st.clientHeight;
+  view.scale = Math.min(60, Math.min((W * 0.8) / c.d.w, (H * 0.75) / c.d.h));
+  view.ox = W / 2 - c.cx * view.scale;
+  view.oy = H / 2 - c.cy * view.scale;
+  draw(); zoomLabel();
+}
 function addItem(it, place = true) {
   it.id = uid();
   it.rot = it.rot || 0;
@@ -84,6 +120,8 @@ function addItem(it, place = true) {
   if (it.kind === 'image') page().items.unshift(it); // photos go behind text / logo
   else page().items.push(it);
   sel = new Set([it.id]);
+  const c0 = it.kind === 'image' ? cellsOf(page())[it.cell || 0] : nearestCell(page(), it.cx, it.cy);
+  if (c0 && cellsOf(page()).length > 1) zoomToCell(c0);
   changed();
 }
 
@@ -99,7 +137,7 @@ export async function addLogo() {
   addItem({ kind: 'logo', name: 'لوجو la mer', src, aspect: await pdfAspect(src) });
 }
 async function addLibraryItem(li) {
-  addItem({ kind: 'icon', name: 'عنصر ' + li.id, src: li.file, aspect: li.h / li.w });
+  addItem({ kind: 'icon', name: 'أيقونة / عبارة', src: li.file, aspect: li.h / li.w });
 }
 
 // calligraphy PDF: pick file, then choose the phrase with the crop box
@@ -530,6 +568,7 @@ function actRepeat() {
     it.repeat = true; it.repeatKey = null;
   }
   const n = cellsOf(pg).length;
+  fitWidth();
   toast(`اتكرر في ${n} ${n > 2 ? 'حباية' : 'تصميم'} ✔️ أي تعديل بيتطبق على الكل`);
   changed();
 }
@@ -584,7 +623,19 @@ function toast(msg) {
   toastTimer = setTimeout(() => (t.hidden = true), 2600);
 }
 
+function updateSteps() {
+  const items = doc.pages.flatMap((p) => p.items).filter((x) => x.kind !== 'logo');
+  const done = [items.length > 0, items.some((x) => x.repeat) || (items.length > 0 && doc.pages.every((p) => p.positions.length < 2)), previewSeen, exported];
+  const now = done.indexOf(false);
+  document.querySelectorAll('#steps button').forEach((b, i) => { b.classList.toggle('done', done[i]); b.classList.toggle('now', i === now); });
+}
+
 function updatePanel() {
+  if (!doc) return;
+  updateSteps();
+  $('undoBtn').disabled = histIdx <= 0;
+  $('redoBtn').disabled = histIdx >= hist.length - 1;
+  $('mirrorBadge').hidden = !mirrorOn(page());
   const its = selected();
   $('toolsPanel').hidden = its.length > 0;
   $('itemPanel').hidden = its.length === 0;
@@ -679,14 +730,15 @@ async function showPreview() {
   const once = () => drawNow(g, cv.width, cv.height, v, k, { selection: false, guides: true, mirror: false, bg: '#fff' });
   once();
   setTimeout(once, 500); setTimeout(once, 1500); // sharper rasters arrive later
+  previewSeen = true; updatePanel();
 }
 
-async function doExport() {
-  const flippable = doc.pages.some((p) => p.flip !== false);
-  if (flippable && !doc.mirror && !confirm('الملف مش مقلوب (مرايا). تصدّره كده؟\n(لو عايزه مقلوب دوس «قلب الكل» الأول)')) return;
+// print PDF: mirrored automatically (pages with flip:false, like cards, never)
+async function doExport(mirrored) {
+  closeSheets();
   toast('بيتعمل ملف الطباعة…');
   try {
-    const inst = doc.pages.map((pg) => pg.items.flatMap((it) => instancesOf(pg, it, mirrorOn(pg))));
+    const inst = doc.pages.map((pg) => pg.items.flatMap((it) => instancesOf(pg, it, mirrored && pg.flip !== false)));
     const bytes = await exportPdf(doc, inst, cmykOf);
     const blob = new Blob([bytes], { type: 'application/pdf' });
     const a = document.createElement('a');
@@ -694,7 +746,8 @@ async function doExport() {
     a.download = `lamer-${(doc.name || 'sheet').replace(/[\\/:*?"<>|]+/g, '-')}.pdf`;
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    toast(`✅ ملف الطباعة اتعمل (${doc.pages.length} صفحة${doc.mirror ? ' · مقلوب' : ''})`);
+    exported = true; updatePanel();
+    toast(`✅ ملف الطباعة اتعمل (${doc.pages.length} صفحة${mirrored ? ' · مقلوب' : ''})`);
   } catch (e) { console.error(e); alert('مشكلة في التصدير: ' + e.message); }
 }
 
@@ -704,6 +757,7 @@ export function openDoc(d, cfg, homeFn) {
   pageIdx = 0; sel.clear(); multi = false;
   $('home').hidden = true; $('editor').hidden = false;
   $('docName').textContent = doc.name;
+  resetHistory(); previewSeen = false; exported = false;
   renderPageTabs();
   fillFontSelect();
   resizeCanvas();
@@ -744,6 +798,7 @@ export function initEditor(cfg) {
   for (const f of CFG.fonts) if (!f.user) { const ff = new FontFace(f.name, `url(${f.file})`); ff.load().then(() => document.fonts.add(ff)).catch(() => {}); }
   buildColorSheet();
   buildLibrarySheet();
+  fillIcons();
 
   const on = (id, fn) => $(id).addEventListener('click', fn);
   on('homeBtn', () => { saveProject(doc).finally(() => onHome && onHome()); });
@@ -751,7 +806,23 @@ export function initEditor(cfg) {
   on('zoomIn', () => zoomBy(1.25)); on('zoomOut', () => zoomBy(0.8)); on('zoomFit', fitWidth);
   on('previewBtn', showPreview);
   on('previewClose', () => ($('previewOverlay').hidden = true));
-  on('exportBtn', doExport);
+  on('printBtn', () => openSheet('sheetExport'));
+  on('exportMirrored', () => doExport(true));
+  on('exportPlain', () => doExport(false));
+  on('undoBtn', undo); on('redoBtn', redo);
+  on('moreToolsBtn', () => openSheet('sheetMoreTools'));
+  on('moreItemBtn', () => openSheet('sheetMoreItem'));
+  on('pageAddBtn', () => openSheet('sheetAddPage'));
+  document.querySelectorAll('#steps button').forEach((b) => b.addEventListener('click', () => {
+    const st = +b.dataset.step;
+    if (st === 1) toast('اختار تحت: عربي أو English أو أيقونات أو صورة');
+    else if (st === 2) {
+      const it = page().items.find((x) => x.kind !== 'logo' && !x.repeat);
+      if (it) { sel = new Set([it.id]); draw(); updatePanel(); toast('ظبط العنصر في أول حباية، وبعدين «كرّر في الكل»'); }
+      else toast(page().items.some((x) => x.kind !== 'logo') ? 'كله متكرر ✔️' : 'ضيف كتابة الأول');
+    } else if (st === 3) showPreview();
+    else openSheet('sheetExport');
+  }));
   on('sheetBack', closeSheets);
   document.querySelectorAll('.sheetClose').forEach((b) => b.addEventListener('click', closeSheets));
 
@@ -760,14 +831,16 @@ export function initEditor(cfg) {
   $('calliFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) startCalligraphy(f).catch((er) => alert(er.message)); });
   on('addTextBtn', () => openTextSheet(null));
   on('addIconBtn', () => openSheet('sheetLib'));
-  on('addLogoBtn', addLogo);
+  on('addLogoBtn', () => { closeSheets(); addLogo(); });
   on('addImageBtn', () => $('imageFile').click());
   $('imageFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) addImage(f).catch((er) => alert('مشكلة في الصورة: ' + er.message)); });
-  on('multiBtn', () => { multi = !multi; updatePanel(); toast(multi ? 'دوس على العناصر اللي عايز تختارها' : 'التحديد المتعدد اتقفل'); });
-  on('guidesBtn', () => { showGuides = !showGuides; updatePanel(); draw(); });
-  on('flipAllBtn', () => { doc.mirror = !doc.mirror; toast(doc.mirror ? '🔁 كل حاجة اتقلبت (مرايا) للطباعة' : 'رجعت عادي'); changed(); });
-  on('pageDupBtn', duplicateCurrentPage);
-  on('pageDelBtn', deleteCurrentPage);
+  on('multiBtn', () => { closeSheets(); multi = !multi; updatePanel(); toast(multi ? 'دوس على العناصر اللي عايز تختارها' : 'التحديد المتعدد اتقفل'); });
+  on('guidesBtn', () => { closeSheets(); showGuides = !showGuides; updatePanel(); draw(); });
+  on('flipAllBtn', () => { closeSheets(); doc.mirror = !doc.mirror; toast(doc.mirror ? 'ده شكل الطباعة (مقلوب). ملف الـ PDF بيتقلب لوحده.' : 'رجعت للعرض العادي'); changed(); });
+  on('pageDupBtn', () => { closeSheets(); duplicateCurrentPage(); });
+  on('pageDelBtn', () => { closeSheets(); deleteCurrentPage(); });
+  // buttons inside the "more" sheet for an item close the sheet after acting
+  document.querySelectorAll('#sheetMoreItem .grid3 button').forEach((b) => b.addEventListener('click', () => { if (b.id !== 'editTextBtn') closeSheets(); }));
 
   // text sheet
   $('enFont').addEventListener('change', updateFontPreview);

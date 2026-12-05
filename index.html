@@ -54,64 +54,58 @@
   <!-- ======================= EDITOR ======================= -->
   <div id="editor" hidden>
     <div class="bar">
-      <button id="homeBtn" class="ib" title="الرئيسية">⌂</button>
-      <button id="docName" class="docName"></button>
-      <button id="previewBtn" class="ib txt">👁 معاينة</button>
-      <button id="exportBtn" class="ib txt primary">⬇︎ PDF</button>
+      <button id="homeBtn" class="ib" title="الرئيسية"><i data-icon="home"></i></button>
+      <button id="docName" class="docName" title="غيّر الاسم"></button>
+      <button id="undoBtn" class="ib" title="تراجع"><i data-icon="undo"></i></button>
+      <button id="redoBtn" class="ib" title="إعادة"><i data-icon="redo"></i></button>
+    </div>
+    <div class="steps" id="steps">
+      <button data-step="1"><b>1</b>الكتابة</button>
+      <button data-step="2"><b>2</b>كرّر</button>
+      <button data-step="3"><b>3</b>معاينة</button>
+      <button data-step="4"><b>4</b>الطباعة</button>
     </div>
     <div id="pageTabs" class="tabs"></div>
     <div id="stage">
       <canvas id="canvas"></canvas>
       <div class="zoom">
-        <button id="zoomOut">−</button><span id="zoomVal">100%</span><button id="zoomIn">+</button><button id="zoomFit">↔︎</button>
+        <button id="zoomOut"><i data-icon="minus" data-size="18"></i></button><span id="zoomVal">100%</span><button id="zoomIn"><i data-icon="plus" data-size="18"></i></button><button id="zoomFit" title="على عرض الشاشة"><i data-icon="zoomFit" data-size="18"></i></button>
       </div>
+      <div id="mirrorBadge" class="badge" hidden>عرض مقلوب</div>
       <div id="toast" class="toast" hidden></div>
     </div>
 
     <div class="panel">
-      <!-- nothing selected -->
+      <!-- nothing selected: add things -->
       <div id="toolsPanel">
-        <button id="flipAllBtn" class="flipAll">🔁 قلب الكل أفقي (للطباعة)</button>
-        <div class="tools">
-          <button id="addCalliBtn"><span>🖋</span>كتابة عربي<br><small>PDF</small></button>
-          <button id="addTextBtn"><span>𝓐</span>English</button>
-          <button id="addIconBtn"><span>♥</span>أيقونات<br><small>وعبارات</small></button>
-          <button id="addImageBtn"><span>🖼</span>صورة</button>
-          <button id="addLogoBtn"><span>◐</span>لوجو</button>
-          <button id="multiBtn"><span>☑︎</span>تحديد<br><small>متعدد</small></button>
-          <button id="guidesBtn"><span>◌</span>إخفاء<br><small>الخطوط</small></button>
-          <button id="pageDupBtn"><span>⧉</span>نسخ<br><small>الصفحة</small></button>
-          <button id="pageDelBtn"><span>🗑</span>مسح<br><small>الصفحة</small></button>
+        <div class="big">
+          <button id="addCalliBtn"><i data-icon="pen"></i>عربي</button>
+          <button id="addTextBtn"><i data-icon="type"></i>English</button>
+          <button id="addIconBtn"><i data-icon="heart"></i>أيقونات</button>
+          <button id="addImageBtn"><i data-icon="image"></i>صورة</button>
+          <button id="moreToolsBtn"><i data-icon="more"></i>المزيد</button>
+        </div>
+        <div class="row2">
+          <button id="previewBtn" class="btn ghost"><i data-icon="eye" data-size="20"></i> معاينة للزبون</button>
+          <button id="printBtn" class="btn primary"><i data-icon="printer" data-size="20"></i> PDF للطباعة</button>
         </div>
         <input id="calliFile" type="file" accept="application/pdf,.pdf" hidden>
         <input id="imageFile" type="file" accept="image/*" hidden>
-        <p class="hint center">دوس على أي عنصر عشان تعدّله · اسحب الورقة بصباع وكبّر بصباعين</p>
       </div>
-      <!-- something selected -->
+      <!-- something selected: edit it -->
       <div id="itemPanel" hidden>
         <div class="itemHead">
-          <div><b id="itemName"></b> <small id="itemSize"></small><div id="repeatState" class="rep"></div></div>
-          <button id="doneBtn" class="btn small">تمام ✓</button>
+          <div class="grow"><b id="itemName"></b> <small id="itemSize"></small><div id="repeatState" class="rep"></div></div>
+          <button id="doneBtn" class="btn small primary"><i data-icon="check" data-size="18"></i> تمام</button>
         </div>
-        <button id="repeatBtn" class="action">⚡ ACTION → REPEAT (كرّر في كل الحبات)</button>
-        <button id="unrepeatBtn" class="btn small ghost">فك التكرار</button>
-        <div class="tools">
-          <button id="smallerBtn"><span>−</span>أصغر</button>
-          <button id="biggerBtn"><span>+</span>أكبر</button>
-          <button id="rotL"><span>↺</span>لف</button>
-          <button id="rotR"><span>↻</span>لف</button>
-          <button id="rot0"><span>⦵</span>بدون لف</button>
-          <button id="flipHBtn"><span>⇋</span>قلب<br><small>أفقي</small></button>
-          <button id="flipVBtn"><span>⇵</span>قلب<br><small>رأسي</small></button>
-          <button id="colorBtn"><span>🎨</span>اللون</button>
-          <button id="editTextBtn"><span>✎</span>عدّل<br><small>الكلام</small></button>
-          <button id="resetCropBtn"><span>⤢</span>ملّي<br><small>الشكل</small></button>
-          <button id="dupBtn"><span>⧉</span>نسخة</button>
-          <button id="frontBtn"><span>⬆︎</span>لقدّام</button>
-          <button id="backBtn"><span>⬇︎</span>لورا</button>
-          <button id="groupBtn"><span>⊞</span>اجمعهم</button>
-          <button id="ungroupBtn"><span>⊟</span>فك<br><small>الجمع</small></button>
-          <button id="delBtn" class="danger"><span>🗑</span>مسح</button>
+        <div class="big">
+          <button id="smallerBtn"><i data-icon="smaller"></i>أصغر</button>
+          <button id="biggerBtn"><i data-icon="bigger"></i>أكبر</button>
+          <button id="colorBtn"><i data-icon="palette"></i>اللون</button>
+          <button id="repeatBtn" class="gold"><i data-icon="repeat"></i>كرّر في الكل</button>
+          <button id="unrepeatBtn"><i data-icon="unlink"></i>فك التكرار</button>
+          <button id="delBtn" class="danger"><i data-icon="trash"></i>مسح</button>
+          <button id="moreItemBtn"><i data-icon="more"></i>المزيد</button>
         </div>
       </div>
     </div>
@@ -156,6 +150,44 @@
   <div id="sheetAddPage" class="sheet tall" hidden>
     <div class="sheetHead"><b>صفحة جديدة</b><button class="sheetClose">✕</button></div>
     <div id="addPageList" class="list"></div>
+  </div>
+
+  <div id="sheetMoreTools" class="sheet" hidden>
+    <div class="sheetHead"><b>المزيد</b><button class="sheetClose">✕</button></div>
+    <div class="grid3">
+      <button id="addLogoBtn"><i data-icon="logo"></i>لوجو la mer</button>
+      <button id="multiBtn"><i data-icon="select"></i>تحديد كذا عنصر</button>
+      <button id="guidesBtn"><i data-icon="eyeOff"></i>إخفاء الخط السماوي</button>
+      <button id="flipAllBtn"><i data-icon="mirror"></i>عرض مقلوب (زي الطباعة)</button>
+      <button id="pageAddBtn"><i data-icon="pageAdd"></i>صفحة جديدة</button>
+      <button id="pageDupBtn"><i data-icon="pageCopy"></i>نسخ الصفحة</button>
+      <button id="pageDelBtn" class="danger"><i data-icon="pageDel"></i>مسح الصفحة</button>
+    </div>
+  </div>
+
+  <div id="sheetMoreItem" class="sheet" hidden>
+    <div class="sheetHead"><b>المزيد</b><button class="sheetClose">✕</button></div>
+    <div class="grid3">
+      <button id="rotR"><i data-icon="rotR"></i>لف يمين</button>
+      <button id="rotL"><i data-icon="rotL"></i>لف شمال</button>
+      <button id="rot0"><i data-icon="rot0"></i>من غير لف</button>
+      <button id="flipHBtn"><i data-icon="flipH"></i>قلب أفقي</button>
+      <button id="flipVBtn"><i data-icon="flipV"></i>قلب رأسي</button>
+      <button id="dupBtn"><i data-icon="copy"></i>نسخة</button>
+      <button id="frontBtn"><i data-icon="up"></i>لقدّام</button>
+      <button id="backBtn"><i data-icon="down"></i>لورا</button>
+      <button id="editTextBtn"><i data-icon="edit"></i>عدّل الكلام</button>
+      <button id="resetCropBtn"><i data-icon="fit"></i>ملّي الشكل</button>
+      <button id="groupBtn"><i data-icon="group"></i>اجمعهم</button>
+      <button id="ungroupBtn"><i data-icon="ungroup"></i>فك الجمع</button>
+    </div>
+  </div>
+
+  <div id="sheetExport" class="sheet" hidden>
+    <div class="sheetHead"><b>الطباعة</b><button class="sheetClose">✕</button></div>
+    <p class="hint">الكتابة واللوجو بيتقلبوا مرايا لوحدهم (ما عدا كروت التوزيع). الخط السماوي مش بيطلع.</p>
+    <button id="exportMirrored" class="btn big primary"><i data-icon="printer" data-size="20"></i> PDF للطباعة (مقلوب)</button>
+    <button id="exportPlain" class="btn big ghost"><i data-icon="download" data-size="20"></i> PDF من غير قلب</button>
   </div>
 
   <div id="previewOverlay" hidden>
