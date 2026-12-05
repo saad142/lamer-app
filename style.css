@@ -1,0 +1,99 @@
+:root {
+  --bg: #f4f1ec;
+  --card: #ffffff;
+  --ink: #1d1d1f;
+  --muted: #6b6b70;
+  --brand: #0f3d4a;
+  --accent: #0aa5c2;
+  --line: #e3ded6;
+  --radius: 14px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.top {
+  background: var(--brand);
+  color: #fff;
+  padding: 18px 16px 14px;
+}
+.top h1 { margin: 0; font-size: 26px; letter-spacing: .5px; font-family: Georgia, serif; }
+.top p { margin: 2px 0 0; opacity: .85; font-size: 14px; }
+main { max-width: 640px; margin: 0 auto; padding: 12px; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.card h2 { margin: 0 0 8px; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.num {
+  display: inline-grid; place-items: center;
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--brand); color: #fff; font-size: 14px;
+}
+.hint { color: var(--muted); font-size: 14px; margin: 4px 0 8px; }
+select, input[type=color] {
+  width: 100%; font: inherit; padding: 12px; border-radius: 10px;
+  border: 1px solid var(--line); background: #fff;
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  font: inherit; font-weight: 600; cursor: pointer;
+  border: 1px solid var(--brand); color: var(--brand); background: #fff;
+  border-radius: 12px; padding: 10px 14px; min-height: 44px;
+}
+.btn.big { width: 100%; min-height: 54px; font-size: 17px; margin-top: 8px; }
+.btn.primary { background: var(--brand); color: #fff; }
+.btn.ghost { border-color: var(--line); color: var(--ink); }
+.btn.small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+.btn:disabled { opacity: .5; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.row > * { flex: 1; }
+.field { margin: 10px 0 14px; }
+.label { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 4px; }
+input[type=range] { width: 100%; height: 32px; accent-color: var(--brand); }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px;
+  border: 2px solid var(--line); background: #fff; font: inherit; font-size: 14px; cursor: pointer;
+}
+.chip .dot { width: 18px; height: 18px; border-radius: 50%; border: 1px solid #0002; }
+.chip[aria-pressed=true] { border-color: var(--brand); box-shadow: 0 0 0 2px #0f3d4a22; }
+.chip input[type=color] { width: 28px; height: 22px; padding: 0; border: 0; }
+.switch { display: flex; gap: 10px; align-items: center; margin-top: 12px; font-size: 15px; }
+.switch input { width: 22px; height: 22px; accent-color: var(--brand); flex: none; }
+
+.cropWrap {
+  position: relative; width: 100%; background: #fff;
+  border: 1px dashed var(--line); border-radius: 10px; overflow: hidden;
+  touch-action: none; user-select: none; -webkit-user-select: none;
+}
+#srcCanvas { display: block; width: 100%; height: auto; }
+#cropBox {
+  position: absolute; border: 2px solid var(--accent);
+  background: rgba(10,165,194,.08); box-shadow: 0 0 0 9999px rgba(0,0,0,.25);
+  cursor: move; touch-action: none;
+}
+#cropBox i {
+  position: absolute; width: 26px; height: 26px; background: var(--accent);
+  border: 3px solid #fff; border-radius: 50%;
+}
+/* handles sit just inside the corners so they stay visible at the page edge */
+#cropBox i[data-h=nw] { top: -4px; left: -4px; }
+#cropBox i[data-h=ne] { top: -4px; right: -4px; }
+#cropBox i[data-h=sw] { bottom: -4px; left: -4px; }
+#cropBox i[data-h=se] { bottom: -4px; right: -4px; }
+
+.preview { display: block; width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 10px; }
+.preview.sheet { margin-top: 8px; }
+details summary { cursor: pointer; margin-top: 10px; color: var(--brand); font-weight: 600; }
+.foot { text-align: center; color: var(--muted); font-size: 12px; padding: 8px 16px 24px; }

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f3d4a">
+  <title>la mer – شيتات الطباعة</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="lib/pdf-lib.min.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>la mer</h1>
+    <p>اعمل شيت A4 جاهز للطباعة من التليفون</p>
+  </header>
+
+  <main>
+    <!-- 1 -->
+    <section class="card">
+      <h2><span class="num">1</span> اختار المنتج</h2>
+      <select id="template" aria-label="المنتج"></select>
+      <p id="templateInfo" class="hint"></p>
+    </section>
+
+    <!-- 2 -->
+    <section class="card">
+      <h2><span class="num">2</span> ملف الكتابة</h2>
+      <p class="hint">PDF خارج من «أنا محترف الخط»</p>
+      <label class="btn big file">
+        <input id="file" type="file" accept="application/pdf,.pdf" hidden>
+        📄 اختار ملف PDF
+      </label>
+      <p id="fileName" class="hint"></p>
+    </section>
+
+    <!-- 3 -->
+    <section class="card" id="cropCard" hidden>
+      <h2><span class="num">3</span> حدّد الكتابة</h2>
+      <p class="hint">حرّك المربع أو اسحب أركانه عشان يمسك العبارة اللي عايزها بس.</p>
+      <div id="pageSel" class="row" hidden>
+        <label>الصفحة <select id="pageNum"></select></label>
+      </div>
+      <div class="cropWrap" id="cropWrap">
+        <canvas id="srcCanvas"></canvas>
+        <div id="cropBox"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>
+      </div>
+      <div class="row">
+        <button id="autoCrop" class="btn">✨ قصّ تلقائي</button>
+        <button id="fullCrop" class="btn ghost">الصفحة كلها</button>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section class="card" id="adjustCard" hidden>
+      <h2><span class="num">4</span> الضبط</h2>
+      <div class="field">
+        <span class="label">لون الكتابة</span>
+        <div id="colors" class="chips"></div>
+      </div>
+      <div class="field">
+        <span class="label">الحجم <b id="scaleVal">100%</b></span>
+        <input id="scale" type="range" min="40" max="160" step="1" value="100">
+      </div>
+      <div class="field">
+        <span class="label">يمين / شمال <b id="dxVal">0</b></span>
+        <input id="dx" type="range" min="-20" max="20" step="0.5" value="0">
+      </div>
+      <div class="field">
+        <span class="label">فوق / تحت <b id="dyVal">0</b></span>
+        <input id="dy" type="range" min="-20" max="20" step="0.5" value="0">
+      </div>
+      <button id="resetAdj" class="btn ghost small">رجّع الضبط</button>
+      <label class="switch">
+        <input id="flip" type="checkbox" checked>
+        <span>اقلب الكتابة واللوجو في ملف الطباعة (مرايا)</span>
+      </label>
+    </section>
+
+    <!-- 5 -->
+    <section class="card" id="previewCard" hidden>
+      <h2><span class="num">5</span> المعاينة</h2>
+      <p class="hint">دي شكل الصورة للزبون (مش مقلوبة). الخط السماوي بيظهر هنا بس.</p>
+      <canvas id="cellCanvas" class="preview"></canvas>
+      <details>
+        <summary>الشيت كله</summary>
+        <canvas id="sheetCanvas" class="preview sheet"></canvas>
+      </details>
+    </section>
+
+    <!-- 6 -->
+    <section class="card" id="exportCard" hidden>
+      <h2><span class="num">6</span> التحميل</h2>
+      <button id="dlPrint" class="btn big primary">🖨️ PDF للطباعة (A4)</button>
+      <button id="dlPreview" class="btn big">🖼️ صورة للزبون</button>
+      <button id="share" class="btn big ghost" hidden>📤 ابعت (واتساب …)</button>
+      <p id="status" class="hint"></p>
+    </section>
+  </main>
+
+  <footer class="foot">مجاني ومفتوح المصدر · كل الشغل بيحصل على التليفون، مفيش ملفات بتترفع لأي سيرفر</footer>
+</body>
+</html>

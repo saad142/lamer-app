@@ -1,0 +1,25 @@
+{
+  "_help": "كل المقاسات بالمللي، من الركن الشمال فوق. اقرا docs/how-to-use.md قبل ما تعدّل.",
+  "logoFile": "assets/logo.pdf",
+  "colors": [
+    { "name": "أسود", "hex": "#000000", "cmyk": [0, 0, 0, 1] },
+    { "name": "أزرق (ولد)", "hex": "#4066ff", "cmyk": [0.75, 0.6, 0, 0] },
+    { "name": "بينك (بنت)", "hex": "#e6009c", "cmyk": [0, 1, 0, 0.1] }
+  ],
+  "templates": [
+    {
+      "id": "bar-round-small",
+      "name": "بار دائري صغير",
+      "source": "reference/samples/بار دائري صغير.pdf",
+      "page": { "w": 210, "h": 297 },
+      "cell": { "w": 104.8, "h": 104.8 },
+      "positions": [[50.5, 17.8], [50.5, 169.5]],
+      "frame": "assets/bar-round-small-frame.pdf",
+      "guide": null,
+      "flipOutline": false,
+      "flip": true,
+      "logo": { "x": 48.1, "y": 72.4, "w": 8.7, "h": 7.4 },
+      "textBox": { "x": 22.3, "y": 25.0, "w": 60.1, "h": 45.4 }
+    }
+  ]
+}
