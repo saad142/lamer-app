@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#0f3d4a">
   <title>la mer – شيتات الطباعة</title>
   <link rel="manifest" href="manifest.json">
@@ -13,129 +13,154 @@
   <link rel="stylesheet" href="style.css">
   <script src="lib/pdf-lib.min.js"></script>
   <script src="lib/opentype.min.js"></script>
-  <script type="module" src="app.js"></script>
+  <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <header class="top">
-    <h1><img src="icons/icon-192.png" alt="" class="logo"> la mer</h1>
-    <p>اعمل شيت A4 جاهز للطباعة من التليفون</p>
-  </header>
-
-  <main>
-    <!-- 1 -->
-    <section class="card">
-      <h2><span class="num">1</span> اختار المنتج</h2>
-      <select id="product" aria-label="المنتج"></select>
-      <p id="productInfo" class="hint"></p>
-      <div id="customBox" hidden>
+  <!-- ======================= HOME ======================= -->
+  <div id="home">
+    <header class="top">
+      <h1><img src="icons/icon-192.png" alt="" class="logo"> la mer</h1>
+      <p>اعمل شيت A4 جاهز للطباعة من التليفون</p>
+    </header>
+    <main class="homeMain">
+      <section class="card">
+        <h2>📂 شغلي</h2>
+        <div id="projectList"></div>
+      </section>
+      <section class="card">
+        <h2>➕ شغل جديد: اختار القالب</h2>
+        <div id="templateList" class="tplGrid"></div>
+        <button id="importBtn" class="btn big ghost">📥 ضيف قالب من PDF</button>
+        <input id="importFile" type="file" accept="application/pdf,.pdf" hidden>
+        <p class="hint">أي ملف Illustrator فيه guides (الخط السماوي) بيتقري لوحده.</p>
+      </section>
+      <section class="card">
+        <h2>✏️ مقاس مخصص</h2>
         <div class="grid2">
-          <label>الشكل
-            <select id="cShape"><option value="circle">دائرة</option><option value="rect">مربع / مستطيل</option></select>
-          </label>
-          <label>اللوجو
-            <select id="cLogo"><option value="1">بلوجو</option><option value="0">من غير لوجو</option></select>
-          </label>
+          <label>الشكل <select id="cShape"><option value="circle">دائرة</option><option value="rect">مربع / مستطيل</option></select></label>
+          <label>اللوجو <select id="cLogo"><option value="1">بلوجو</option><option value="0">من غير لوجو</option></select></label>
           <label>العرض (سم) <input id="cW" type="number" inputmode="decimal" min="1" max="20" step="0.1" value="4"></label>
           <label>الطول (سم) <input id="cH" type="number" inputmode="decimal" min="1" max="28" step="0.1" value="4"></label>
-          <label>المسافة بين الأشكال (مم) <input id="cGap" type="number" inputmode="decimal" min="0" max="40" step="0.5" value="5"></label>
-          <label>العدد <input id="cCount" type="number" inputmode="numeric" min="0" step="1" value="0"></label>
+          <label>المسافة (مم) <input id="cGap" type="number" inputmode="decimal" min="0" max="40" step="0.5" value="5"></label>
+          <label>العدد (0 = أكبر عدد) <input id="cCount" type="number" inputmode="numeric" min="0" step="1" value="0"></label>
         </div>
-        <p class="hint">العدد 0 = أكبر عدد يدخل في الورقة.</p>
-      </div>
-    </section>
+        <p id="customInfo" class="hint"></p>
+        <button id="customGo" class="btn big primary">ابدأ بالمقاس ده</button>
+      </section>
+    </main>
+    <footer class="foot">مجاني · كل الشغل بيتحفظ على التليفون بس، مفيش حاجة بتترفع لأي سيرفر</footer>
+  </div>
 
-    <!-- 2 -->
-    <section class="card">
-      <h2><span class="num">2</span> الكتابة</h2>
-      <div class="seg" role="tablist">
-        <button id="modeAr" class="on" type="button">عربي (ملف PDF)</button>
-        <button id="modeEn" type="button">English (اكتب)</button>
+  <!-- ======================= EDITOR ======================= -->
+  <div id="editor" hidden>
+    <div class="bar">
+      <button id="homeBtn" class="ib" title="الرئيسية">⌂</button>
+      <button id="docName" class="docName"></button>
+      <button id="previewBtn" class="ib txt">👁 معاينة</button>
+      <button id="exportBtn" class="ib txt primary">⬇︎ PDF</button>
+    </div>
+    <div id="pageTabs" class="tabs"></div>
+    <div id="stage">
+      <canvas id="canvas"></canvas>
+      <div class="zoom">
+        <button id="zoomOut">−</button><span id="zoomVal">100%</span><button id="zoomIn">+</button><button id="zoomFit">↔︎</button>
       </div>
-      <div id="arPanel">
-        <p class="hint">PDF خارج من «أنا محترف الخط»</p>
-        <label class="btn big file">
-          <input id="file" type="file" accept="application/pdf,.pdf" hidden>
-          📄 اختار ملف PDF
-        </label>
-        <p id="fileName" class="hint"></p>
-      </div>
-      <div id="enPanel" hidden>
-        <textarea id="enText" dir="ltr" rows="3" placeholder="Happy Birthday&#10;Abdullah"></textarea>
-        <label class="lbl">الخط
-          <select id="enFont"></select>
-        </label>
-        <div id="fontPreview" class="fontPreview" dir="ltr">Happy Birthday</div>
-        <label class="btn ghost small file">
-          <input id="fontFile" type="file" accept=".ttf,.otf,.woff" hidden>
-          ➕ ضيف خط من عندك (TTF / OTF)
-        </label>
-        <button id="enApply" class="btn big primary" type="button">✍️ استخدم الكتابة دي</button>
-      </div>
-    </section>
+      <div id="toast" class="toast" hidden></div>
+    </div>
 
-    <!-- 3 -->
-    <section class="card" id="cropCard" hidden>
-      <h2><span class="num">3</span> حدّد الكتابة</h2>
-      <p class="hint">حرّك المربع أو اسحب أركانه عشان يمسك العبارة اللي عايزها بس.</p>
-      <div id="pageSel" class="row" hidden>
-        <label>الصفحة <select id="pageNum"></select></label>
+    <div class="panel">
+      <!-- nothing selected -->
+      <div id="toolsPanel">
+        <button id="flipAllBtn" class="flipAll">🔁 قلب الكل أفقي (للطباعة)</button>
+        <div class="tools">
+          <button id="addCalliBtn"><span>🖋</span>كتابة عربي<br><small>PDF</small></button>
+          <button id="addTextBtn"><span>𝓐</span>English</button>
+          <button id="addIconBtn"><span>♥</span>أيقونات<br><small>وعبارات</small></button>
+          <button id="addImageBtn"><span>🖼</span>صورة</button>
+          <button id="addLogoBtn"><span>◐</span>لوجو</button>
+          <button id="multiBtn"><span>☑︎</span>تحديد<br><small>متعدد</small></button>
+          <button id="guidesBtn"><span>◌</span>إخفاء<br><small>الخطوط</small></button>
+          <button id="pageDupBtn"><span>⧉</span>نسخ<br><small>الصفحة</small></button>
+          <button id="pageDelBtn"><span>🗑</span>مسح<br><small>الصفحة</small></button>
+        </div>
+        <input id="calliFile" type="file" accept="application/pdf,.pdf" hidden>
+        <input id="imageFile" type="file" accept="image/*" hidden>
+        <p class="hint center">دوس على أي عنصر عشان تعدّله · اسحب الورقة بصباع وكبّر بصباعين</p>
       </div>
-      <div class="cropWrap" id="cropWrap">
-        <canvas id="srcCanvas"></canvas>
-        <div id="cropBox"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>
+      <!-- something selected -->
+      <div id="itemPanel" hidden>
+        <div class="itemHead">
+          <div><b id="itemName"></b> <small id="itemSize"></small><div id="repeatState" class="rep"></div></div>
+          <button id="doneBtn" class="btn small">تمام ✓</button>
+        </div>
+        <button id="repeatBtn" class="action">⚡ ACTION → REPEAT (كرّر في كل الحبات)</button>
+        <button id="unrepeatBtn" class="btn small ghost">فك التكرار</button>
+        <div class="tools">
+          <button id="smallerBtn"><span>−</span>أصغر</button>
+          <button id="biggerBtn"><span>+</span>أكبر</button>
+          <button id="rotL"><span>↺</span>لف</button>
+          <button id="rotR"><span>↻</span>لف</button>
+          <button id="rot0"><span>⦵</span>بدون لف</button>
+          <button id="flipHBtn"><span>⇋</span>قلب<br><small>أفقي</small></button>
+          <button id="flipVBtn"><span>⇵</span>قلب<br><small>رأسي</small></button>
+          <button id="colorBtn"><span>🎨</span>اللون</button>
+          <button id="editTextBtn"><span>✎</span>عدّل<br><small>الكلام</small></button>
+          <button id="resetCropBtn"><span>⤢</span>ملّي<br><small>الشكل</small></button>
+          <button id="dupBtn"><span>⧉</span>نسخة</button>
+          <button id="frontBtn"><span>⬆︎</span>لقدّام</button>
+          <button id="backBtn"><span>⬇︎</span>لورا</button>
+          <button id="groupBtn"><span>⊞</span>اجمعهم</button>
+          <button id="ungroupBtn"><span>⊟</span>فك<br><small>الجمع</small></button>
+          <button id="delBtn" class="danger"><span>🗑</span>مسح</button>
+        </div>
       </div>
-      <div class="row">
-        <button id="autoCrop" class="btn">✨ قصّ تلقائي</button>
-        <button id="fullCrop" class="btn ghost">الصفحة كلها</button>
-      </div>
-    </section>
+    </div>
+  </div>
 
-    <!-- 4 -->
-    <section class="card" id="adjustCard" hidden>
-      <h2><span class="num">4</span> الضبط</h2>
-      <div class="field">
-        <span class="label">لون الكتابة</span>
-        <div id="colors" class="chips"></div>
-      </div>
-      <div class="field">
-        <span class="label">الحجم <b id="scaleVal">100%</b></span>
-        <input id="scale" type="range" min="30" max="170" step="1" value="100">
-      </div>
-      <div class="field">
-        <span class="label">يمين / شمال <b id="dxVal">0</b></span>
-        <input id="dx" type="range" min="-20" max="20" step="0.5" value="0">
-      </div>
-      <div class="field">
-        <span class="label">فوق / تحت <b id="dyVal">0</b></span>
-        <input id="dy" type="range" min="-20" max="20" step="0.5" value="0">
-      </div>
-      <button id="resetAdj" class="btn ghost small">رجّع الضبط</button>
-      <label class="switch" id="flipRow">
-        <input id="flip" type="checkbox" checked>
-        <span>اقلب الكتابة واللوجو في ملف الطباعة (مرايا)</span>
-      </label>
-      <p id="flipNote" class="hint" hidden>المنتج ده مش بيتقلب (كروت التوزيع).</p>
-    </section>
+  <!-- ======================= SHEETS ======================= -->
+  <div id="sheetBack" hidden></div>
+  <div id="sheetCrop" class="sheet" hidden>
+    <div class="sheetHead"><b>حدّد العبارة</b><button class="sheetClose">✕</button></div>
+    <p class="hint">حرّك المربع أو اسحب أركانه عشان يمسك العبارة اللي عايزها بس.</p>
+    <div id="cropPageRow" class="row" hidden><select id="cropPage"></select></div>
+    <div class="cropWrap" id="cropWrap">
+      <canvas id="cropCanvas"></canvas>
+      <div id="cropBox"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>
+    </div>
+    <div class="row">
+      <button id="cropAuto" class="btn">✨ تلقائي</button>
+      <button id="cropAll" class="btn ghost">الصفحة كلها</button>
+    </div>
+    <button id="cropAdd" class="btn big primary">➕ ضيف العبارة</button>
+  </div>
 
-    <!-- 5 -->
-    <section class="card" id="previewCard" hidden>
-      <h2><span class="num">5</span> المعاينة</h2>
-      <p class="hint">دي شكل الصورة للزبون (مش مقلوبة)، خد منها screenshot وابعتها. الخط السماوي بيظهر هنا بس.</p>
-      <div id="cells"></div>
-      <details>
-        <summary>الشيت كله</summary>
-        <div id="sheets"></div>
-      </details>
-    </section>
+  <div id="sheetText" class="sheet" hidden>
+    <div class="sheetHead"><b>كتابة English</b><button class="sheetClose">✕</button></div>
+    <textarea id="enText" dir="ltr" rows="2" placeholder="Baby"></textarea>
+    <select id="enFont"></select>
+    <div id="fontPreview" class="fontPreview" dir="ltr">Baby</div>
+    <label class="btn ghost small file"><input id="fontFile" type="file" accept=".ttf,.otf,.woff" hidden>➕ ضيف خط من عندك (TTF / OTF)</label>
+    <button id="enAdd" class="btn big primary">➕ ضيف الكتابة</button>
+  </div>
 
-    <!-- 6 -->
-    <section class="card" id="exportCard" hidden>
-      <h2><span class="num">6</span> التحميل</h2>
-      <button id="dlPrint" class="btn big primary">🖨️ PDF للطباعة (A4)</button>
-      <p id="status" class="hint"></p>
-    </section>
-  </main>
+  <div id="sheetLib" class="sheet tall" hidden>
+    <div class="sheetHead"><b>أيقونات وعبارات</b><button class="sheetClose">✕</button></div>
+    <div id="libGrid" class="libGrid"></div>
+  </div>
 
-  <footer class="foot">مجاني ومفتوح المصدر · كل الشغل بيحصل على التليفون، مفيش ملفات بتترفع لأي سيرفر</footer>
+  <div id="sheetColor" class="sheet" hidden>
+    <div class="sheetHead"><b>اللون</b><button class="sheetClose">✕</button></div>
+    <div id="colorList" class="chips"></div>
+  </div>
+
+  <div id="sheetAddPage" class="sheet tall" hidden>
+    <div class="sheetHead"><b>صفحة جديدة</b><button class="sheetClose">✕</button></div>
+    <div id="addPageList" class="list"></div>
+  </div>
+
+  <div id="previewOverlay" hidden>
+    <div class="pvHead"><span>معاينة للزبون (مش مقلوبة) · خد screenshot</span><button id="previewClose" class="btn small">✕ قفل</button></div>
+    <canvas id="previewCanvas"></canvas>
+  </div>
 </body>
 </html>
