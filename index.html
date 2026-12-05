@@ -12,6 +12,7 @@
   <meta name="apple-mobile-web-app-title" content="la mer">
   <link rel="stylesheet" href="style.css">
   <script src="lib/pdf-lib.min.js"></script>
+  <script src="lib/opentype.min.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -24,19 +25,52 @@
     <!-- 1 -->
     <section class="card">
       <h2><span class="num">1</span> اختار المنتج</h2>
-      <select id="template" aria-label="المنتج"></select>
-      <p id="templateInfo" class="hint"></p>
+      <select id="product" aria-label="المنتج"></select>
+      <p id="productInfo" class="hint"></p>
+      <div id="customBox" hidden>
+        <div class="grid2">
+          <label>الشكل
+            <select id="cShape"><option value="circle">دائرة</option><option value="rect">مربع / مستطيل</option></select>
+          </label>
+          <label>اللوجو
+            <select id="cLogo"><option value="1">بلوجو</option><option value="0">من غير لوجو</option></select>
+          </label>
+          <label>العرض (سم) <input id="cW" type="number" inputmode="decimal" min="1" max="20" step="0.1" value="4"></label>
+          <label>الطول (سم) <input id="cH" type="number" inputmode="decimal" min="1" max="28" step="0.1" value="4"></label>
+          <label>المسافة بين الأشكال (مم) <input id="cGap" type="number" inputmode="decimal" min="0" max="40" step="0.5" value="5"></label>
+          <label>العدد <input id="cCount" type="number" inputmode="numeric" min="0" step="1" value="0"></label>
+        </div>
+        <p class="hint">العدد 0 = أكبر عدد يدخل في الورقة.</p>
+      </div>
     </section>
 
     <!-- 2 -->
     <section class="card">
-      <h2><span class="num">2</span> ملف الكتابة</h2>
-      <p class="hint">PDF خارج من «أنا محترف الخط»</p>
-      <label class="btn big file">
-        <input id="file" type="file" accept="application/pdf,.pdf" hidden>
-        📄 اختار ملف PDF
-      </label>
-      <p id="fileName" class="hint"></p>
+      <h2><span class="num">2</span> الكتابة</h2>
+      <div class="seg" role="tablist">
+        <button id="modeAr" class="on" type="button">عربي (ملف PDF)</button>
+        <button id="modeEn" type="button">English (اكتب)</button>
+      </div>
+      <div id="arPanel">
+        <p class="hint">PDF خارج من «أنا محترف الخط»</p>
+        <label class="btn big file">
+          <input id="file" type="file" accept="application/pdf,.pdf" hidden>
+          📄 اختار ملف PDF
+        </label>
+        <p id="fileName" class="hint"></p>
+      </div>
+      <div id="enPanel" hidden>
+        <textarea id="enText" dir="ltr" rows="3" placeholder="Happy Birthday&#10;Abdullah"></textarea>
+        <label class="lbl">الخط
+          <select id="enFont"></select>
+        </label>
+        <div id="fontPreview" class="fontPreview" dir="ltr">Happy Birthday</div>
+        <label class="btn ghost small file">
+          <input id="fontFile" type="file" accept=".ttf,.otf,.woff" hidden>
+          ➕ ضيف خط من عندك (TTF / OTF)
+        </label>
+        <button id="enApply" class="btn big primary" type="button">✍️ استخدم الكتابة دي</button>
+      </div>
     </section>
 
     <!-- 3 -->
@@ -65,7 +99,7 @@
       </div>
       <div class="field">
         <span class="label">الحجم <b id="scaleVal">100%</b></span>
-        <input id="scale" type="range" min="40" max="160" step="1" value="100">
+        <input id="scale" type="range" min="30" max="170" step="1" value="100">
       </div>
       <div class="field">
         <span class="label">يمين / شمال <b id="dxVal">0</b></span>
@@ -76,20 +110,21 @@
         <input id="dy" type="range" min="-20" max="20" step="0.5" value="0">
       </div>
       <button id="resetAdj" class="btn ghost small">رجّع الضبط</button>
-      <label class="switch">
+      <label class="switch" id="flipRow">
         <input id="flip" type="checkbox" checked>
         <span>اقلب الكتابة واللوجو في ملف الطباعة (مرايا)</span>
       </label>
+      <p id="flipNote" class="hint" hidden>المنتج ده مش بيتقلب (كروت التوزيع).</p>
     </section>
 
     <!-- 5 -->
     <section class="card" id="previewCard" hidden>
       <h2><span class="num">5</span> المعاينة</h2>
       <p class="hint">دي شكل الصورة للزبون (مش مقلوبة)، خد منها screenshot وابعتها. الخط السماوي بيظهر هنا بس.</p>
-      <canvas id="cellCanvas" class="preview"></canvas>
+      <div id="cells"></div>
       <details>
         <summary>الشيت كله</summary>
-        <canvas id="sheetCanvas" class="preview sheet"></canvas>
+        <div id="sheets"></div>
       </details>
     </section>
 

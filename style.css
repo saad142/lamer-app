@@ -98,3 +98,17 @@ input[type=range] { width: 100%; height: 32px; accent-color: var(--brand); }
 .preview.sheet { margin-top: 8px; }
 details summary { cursor: pointer; margin-top: 10px; color: var(--brand); font-weight: 600; }
 .foot { text-align: center; color: var(--muted); font-size: 12px; padding: 8px 16px 24px; }
+
+/* product: custom size */
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
+.grid2 label, .lbl { display: flex; flex-direction: column; gap: 4px; font-size: 14px; color: var(--muted); }
+.grid2 input, .grid2 select { width: 100%; font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: #fff; color: var(--ink); }
+/* text mode tabs */
+.seg { display: flex; background: var(--bg); border-radius: 12px; padding: 4px; gap: 4px; margin-bottom: 8px; }
+.seg button { flex: 1; font: inherit; font-weight: 600; border: 0; border-radius: 9px; padding: 10px 6px; background: transparent; color: var(--muted); cursor: pointer; }
+.seg button.on { background: #fff; color: var(--brand); box-shadow: 0 1px 3px #0002; }
+textarea { width: 100%; font: inherit; font-size: 18px; padding: 10px; border-radius: 10px; border: 1px solid var(--line); resize: vertical; margin-bottom: 8px; }
+.lbl { margin-bottom: 8px; }
+.fontPreview { font-size: 34px; text-align: center; padding: 8px; min-height: 60px; border: 1px dashed var(--line); border-radius: 10px; margin-bottom: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#cells canvas, #sheets canvas { margin-top: 8px; }
+.pageLabel { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
