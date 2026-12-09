@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
-  <meta name="theme-color" content="#0f3d4a">
+  <meta name="theme-color" content="#2f2f2f">
   <title>la mer – شيتات الطباعة</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" href="icons/favicon-32.png">
@@ -16,102 +16,191 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <!-- ======================= HOME ======================= -->
-  <div id="home">
-    <header class="top">
-      <h1><img src="icons/icon-192.png" alt="" class="logo"> la mer</h1>
-      <p>اعمل شيت A4 جاهز للطباعة من التليفون</p>
-    </header>
-    <main class="homeMain">
-      <section class="card">
-        <h2>📂 شغلي</h2>
-        <div id="projectList"></div>
-      </section>
-      <section class="card">
-        <h2>➕ شغل جديد: اختار القالب</h2>
-        <div id="templateList" class="tplGrid"></div>
-        <button id="importBtn" class="btn big ghost">📥 ضيف قالب من PDF</button>
-        <input id="importFile" type="file" accept="application/pdf,.pdf" hidden>
-        <p class="hint">أي ملف Illustrator فيه guides (الخط السماوي) بيتقري لوحده.</p>
-      </section>
-      <section class="card">
-        <h2>✏️ مقاس مخصص</h2>
-        <div class="grid2">
-          <label>الشكل <select id="cShape"><option value="circle">دائرة</option><option value="rect">مربع / مستطيل</option></select></label>
-          <label>اللوجو <select id="cLogo"><option value="1">بلوجو</option><option value="0">من غير لوجو</option></select></label>
-          <label>العرض (سم) <input id="cW" type="number" inputmode="decimal" min="1" max="20" step="0.1" value="4"></label>
-          <label>الطول (سم) <input id="cH" type="number" inputmode="decimal" min="1" max="28" step="0.1" value="4"></label>
-          <label>المسافة (مم) <input id="cGap" type="number" inputmode="decimal" min="0" max="40" step="0.5" value="5"></label>
-          <label>العدد (0 = أكبر عدد) <input id="cCount" type="number" inputmode="numeric" min="0" step="1" value="0"></label>
-        </div>
-        <p id="customInfo" class="hint"></p>
-        <button id="customGo" class="btn big primary">ابدأ بالمقاس ده</button>
-      </section>
-    </main>
-    <footer class="foot">مجاني · كل الشغل بيتحفظ على التليفون بس، مفيش حاجة بتترفع لأي سيرفر</footer>
-  </div>
-
-  <!-- ======================= EDITOR ======================= -->
-  <div id="editor" hidden>
-    <div class="bar">
-      <button id="homeBtn" class="ib" title="الرئيسية"><i data-icon="home"></i></button>
-      <button id="docName" class="docName" title="غيّر الاسم"></button>
-      <button id="undoBtn" class="ib" title="تراجع"><i data-icon="undo"></i></button>
-      <button id="redoBtn" class="ib" title="إعادة"><i data-icon="redo"></i></button>
-    </div>
-    <div class="steps" id="steps">
-      <button data-step="1"><b>1</b>الكتابة</button>
-      <button data-step="2"><b>2</b>كرّر</button>
-      <button data-step="3"><b>3</b>معاينة</button>
-      <button data-step="4"><b>4</b>الطباعة</button>
-    </div>
+  <!-- ============ top bar ============ -->
+  <header class="top">
+    <img src="icons/icon-192.png" alt="la mer" class="brand">
+    <button id="docName" class="name" title="غيّر الاسم"></button>
     <div id="pageTabs" class="tabs"></div>
-    <div id="stage">
+    <button id="undoBtn" class="ib" title="تراجع"><i data-icon="undo"></i></button>
+    <button id="redoBtn" class="ib" title="إعادة"><i data-icon="redo"></i></button>
+    <button id="exportBtn" class="export" title="PDF للطباعة"><i data-icon="download" data-size="18"></i><span>PDF للطباعة</span></button>
+  </header>
+
+  <div class="work">
+    <!-- ============ right tool rail ============ -->
+    <nav id="rail" class="rail">
+      <div class="tools">
+        <button class="tool" data-t="tpl" title="القوالب (حبات / بار)"><i data-icon="layout"></i><span>القوالب</span></button>
+        <button class="tool" data-t="custom" title="مقاس مخصص"><i data-icon="ruler"></i><span>مقاس مخصص</span></button>
+        <div class="sep"></div>
+        <button class="tool" data-t="sel" title="تحديد"><i data-icon="cursor"></i><span>تحديد</span></button>
+        <button class="tool" data-t="multi" title="تحديد متعدد"><i data-icon="select"></i><span>تحديد متعدد</span></button>
+        <div class="sep"></div>
+        <button class="tool" data-t="ar" title="خط عربي (PDF)"><i data-icon="pen"></i><span>خط عربي</span></button>
+        <button class="tool" data-t="en" title="English"><i data-icon="type"></i><span>English</span></button>
+        <button class="tool" data-t="icons" title="أيقونات وعبارات"><i data-icon="heart"></i><span>أيقونات وعبارات</span></button>
+        <button class="tool" data-t="img" title="صورة"><i data-icon="image"></i><span>صورة</span></button>
+        <button class="tool" data-t="logo" title="لوجو"><i data-icon="logo"></i><span>لوجو</span></button>
+        <div class="sep"></div>
+        <button class="tool" data-t="color" title="اللون"><i data-icon="palette"></i><span>اللون</span></button>
+        <button class="tool" data-t="repeat" title="ACTION · كرّر"><i data-icon="repeat"></i><span>ACTION · كرّر</span></button>
+        <button class="tool" data-t="flip" title="قلب الكل أفقي"><i data-icon="flipH"></i><span>قلب الكل أفقي</span></button>
+        <div class="sep"></div>
+        <button class="tool" data-t="guides" title="إخفاء الخطوط"><i data-icon="eyeOff"></i><span>إخفاء الخطوط</span></button>
+        <button class="tool" data-t="preview" title="معاينة للزبون"><i data-icon="eye"></i><span>معاينة للزبون</span></button>
+        <button class="tool" data-t="files" title="ملفاتي"><i data-icon="folder"></i><span>ملفاتي</span></button>
+      </div>
+
+      <div class="panels">
+        <section id="p-tpl" class="pnl" hidden>
+          <h4>القوالب</h4>
+          <p class="hint">اختار اللي هيتحط على الصفحة دي.</p>
+          <div id="tplList" class="list"></div>
+          <button id="importBtn" class="btn ghost">📥 ضيف قالب من PDF</button>
+          <input id="importFile" type="file" accept="application/pdf,.pdf" hidden>
+        </section>
+
+        <section id="p-custom" class="pnl" hidden>
+          <h4>مقاس مخصص</h4>
+          <div class="grid2">
+            <label>الشكل <select id="cShape"><option value="circle">دائرة</option><option value="rect">مربع / مستطيل</option></select></label>
+            <label>اللوجو <select id="cLogo"><option value="1">بلوجو</option><option value="0">من غير</option></select></label>
+            <label>العرض (سم) <input id="cW" type="number" inputmode="decimal" min="1" max="20" step="0.1" value="4"></label>
+            <label>الطول (سم) <input id="cH" type="number" inputmode="decimal" min="1" max="28" step="0.1" value="4"></label>
+            <label>المسافة (مم) <input id="cGap" type="number" inputmode="decimal" min="0" max="40" step="0.5" value="5"></label>
+            <label>العدد <input id="cCount" type="number" inputmode="numeric" min="0" step="1" value="0"></label>
+          </div>
+          <p id="cInfo" class="hint"></p>
+          <p class="hint">العدد 0 = أكبر عدد يدخل في الورقة.</p>
+          <button id="cGo" class="btn primary">حط المقاس ده على الصفحة</button>
+        </section>
+
+        <section id="p-sel" class="pnl" hidden>
+          <h4>تحديد</h4>
+          <p id="selNone" class="hint">دوس على أي عنصر في الصفحة عشان تختاره. اسحبه بصباعك عشان تحرّكه، واسحب الدايرة اللي في الركن عشان تكبّره.</p>
+          <div id="selBox">
+            <div class="itemHead"><b id="itemName"></b><small id="itemSize"></small></div>
+            <div class="g3">
+              <button id="smallerBtn"><i data-icon="smaller"></i>أصغر</button>
+              <button id="biggerBtn"><i data-icon="bigger"></i>أكبر</button>
+              <button id="delBtn" class="danger"><i data-icon="trash"></i>مسح</button>
+              <button id="rotR"><i data-icon="rotR"></i>لف يمين</button>
+              <button id="rotL"><i data-icon="rotL"></i>لف شمال</button>
+              <button id="rot0"><i data-icon="rot0"></i>من غير لف</button>
+              <button id="flipHBtn"><i data-icon="flipH"></i>قلب أفقي</button>
+              <button id="flipVBtn"><i data-icon="flipV"></i>قلب رأسي</button>
+              <button id="dupBtn"><i data-icon="copy"></i>نسخة</button>
+              <button id="frontBtn"><i data-icon="up"></i>لقدّام</button>
+              <button id="backBtn"><i data-icon="down"></i>لورا</button>
+              <button id="editTextBtn"><i data-icon="edit"></i>عدّل الكلام</button>
+              <button id="resetCropBtn"><i data-icon="fit"></i>ملّي الشكل</button>
+              <button id="groupBtn"><i data-icon="group"></i>اجمعهم</button>
+              <button id="ungroupBtn"><i data-icon="ungroup"></i>فك الجمع</button>
+            </div>
+            <button id="deselBtn" class="btn ghost">إلغاء التحديد</button>
+          </div>
+        </section>
+
+        <section id="p-multi" class="pnl" hidden>
+          <h4>تحديد متعدد</h4>
+          <p class="hint">شغّله، ودوس على كذا عنصر عشان تختارهم مع بعض (زي Baby + الاسم)، وبعدين من «تحديد» تقدر تجمعهم.</p>
+          <button id="multiGo" class="btn primary"></button>
+        </section>
+
+        <section id="p-ar" class="pnl" hidden>
+          <h4>خط عربي</h4>
+          <p class="hint">اختار ملف PDF من «أنا محترف الخط»، وحدّد العبارة بالمربع. العبارة بتتحط في أول حباية (فوق على اليمين).</p>
+          <button id="arPick" class="btn primary">اختار ملف PDF</button>
+          <input id="calliFile" type="file" accept="application/pdf,.pdf" hidden>
+        </section>
+
+        <section id="p-en" class="pnl" hidden>
+          <h4>كتابة English</h4>
+          <textarea id="enText" dir="ltr" rows="2" placeholder="Baby"></textarea>
+          <select id="enFont"></select>
+          <div id="fontPreview" class="fontPreview" dir="ltr">Baby</div>
+          <button id="enAdd" class="btn primary">ضيف الكتابة</button>
+          <label class="btn ghost small file"><input id="fontFile" type="file" accept=".ttf,.otf,.woff" hidden>➕ ضيف خط من عندك</label>
+        </section>
+
+        <section id="p-icons" class="pnl" hidden>
+          <h4>أيقونات وعبارات</h4>
+          <div id="libGrid" class="libGrid"></div>
+        </section>
+
+        <section id="p-img" class="pnl" hidden>
+          <h4>صورة</h4>
+          <p class="hint">الصورة بتتحط جوه أول حباية وبتتقص على شكلها. بعدين كبّرها وحرّكها جواها، وكرّرها لو عايز.</p>
+          <button id="imgPick" class="btn primary">اختار صورة</button>
+          <input id="imageFile" type="file" accept="image/*" hidden>
+        </section>
+
+        <section id="p-logo" class="pnl" hidden>
+          <h4>لوجو la mer</h4>
+          <button id="logoGo" class="btn primary">ضيف اللوجو</button>
+        </section>
+
+        <section id="p-color" class="pnl" hidden>
+          <h4>اللون</h4>
+          <p class="hint">اختار العنصر الأول، وبعدين اللون.</p>
+          <div id="colorList" class="swatches"></div>
+          <label class="btn ghost small">لون تاني <input id="colorPick" type="color" value="#7a3cff"></label>
+        </section>
+
+        <section id="p-repeat" class="pnl" hidden>
+          <h4>ACTION · كرّر</h4>
+          <p id="repNone" class="hint">اختار العنصر اللي في أول حباية الأول، وبعدين ارجع هنا.</p>
+          <div id="repBox">
+            <p id="repState" class="hint"></p>
+            <button id="repeatGo" class="btn primary">كرّر في كل الحبات</button>
+            <button id="unrepeatGo" class="btn ghost">فك التكرار</button>
+          </div>
+        </section>
+
+        <section id="p-flip" class="pnl" hidden>
+          <h4>قلب الكل أفقي</h4>
+          <p class="hint">بيقلب كل الحبات والبارات مرايا مرة واحدة. الـ PDF بيطلع زي ما الشاشة شايفاه.</p>
+          <p id="flipState" class="state"></p>
+          <button id="flipGo" class="btn primary"></button>
+        </section>
+
+        <section id="p-guides" class="pnl" hidden>
+          <h4>الخط السماوي</h4>
+          <p class="hint">الخط السماوي للمعاينة بس، ومش بيطلع في الـ PDF.</p>
+          <button id="guidesGo" class="btn primary"></button>
+        </section>
+
+        <section id="p-preview" class="pnl" hidden>
+          <h4>معاينة للزبون</h4>
+          <p class="hint">بتفتح الشيت كبير من غير تحديد ومش مقلوب، عشان تاخد screenshot.</p>
+          <button id="previewGo" class="btn primary">افتح المعاينة</button>
+        </section>
+
+        <section id="p-files" class="pnl" hidden>
+          <h4>ملفاتي</h4>
+          <p class="hint">الشغل بيتحفظ لوحده على التليفون.</p>
+          <button id="newDocBtn" class="btn primary">＋ شغل جديد (صفحة فاضية)</button>
+          <div class="row"><button id="pageDupBtn" class="btn ghost small">نسخ الصفحة</button><button id="pageDelBtn" class="btn ghost small">مسح الصفحة</button></div>
+          <div id="fileList" class="list"></div>
+        </section>
+      </div>
+
+      <button id="railToggle" class="tool toggle" title="افتح / اقفل الشريط"><i data-icon="chevL"></i></button>
+    </nav>
+
+    <!-- ============ the page ============ -->
+    <main id="stage">
       <canvas id="canvas"></canvas>
+      <div id="emptyHint" class="emptyHint">صفحة فاضية · اختار من الشريط «القوالب» أو «مقاس مخصص»</div>
+      <div id="mirrorBadge" class="badge" hidden>مقلوب (مرايا)</div>
+      <div id="toast" class="toast" hidden></div>
       <div class="zoom">
         <button id="zoomOut"><i data-icon="minus" data-size="18"></i></button><span id="zoomVal">100%</span><button id="zoomIn"><i data-icon="plus" data-size="18"></i></button><button id="zoomFit" title="على عرض الشاشة"><i data-icon="zoomFit" data-size="18"></i></button>
       </div>
-      <div id="mirrorBadge" class="badge" hidden>عرض مقلوب</div>
-      <div id="toast" class="toast" hidden></div>
-    </div>
-
-    <div class="panel">
-      <!-- nothing selected: add things -->
-      <div id="toolsPanel">
-        <div class="big">
-          <button id="addCalliBtn"><i data-icon="pen"></i>عربي</button>
-          <button id="addTextBtn"><i data-icon="type"></i>English</button>
-          <button id="addIconBtn"><i data-icon="heart"></i>أيقونات</button>
-          <button id="addImageBtn"><i data-icon="image"></i>صورة</button>
-          <button id="moreToolsBtn"><i data-icon="more"></i>المزيد</button>
-        </div>
-        <div class="row2">
-          <button id="previewBtn" class="btn ghost"><i data-icon="eye" data-size="20"></i> معاينة للزبون</button>
-          <button id="printBtn" class="btn primary"><i data-icon="printer" data-size="20"></i> PDF للطباعة</button>
-        </div>
-        <input id="calliFile" type="file" accept="application/pdf,.pdf" hidden>
-        <input id="imageFile" type="file" accept="image/*" hidden>
-      </div>
-      <!-- something selected: edit it -->
-      <div id="itemPanel" hidden>
-        <div class="itemHead">
-          <div class="grow"><b id="itemName"></b> <small id="itemSize"></small><div id="repeatState" class="rep"></div></div>
-          <button id="doneBtn" class="btn small primary"><i data-icon="check" data-size="18"></i> تمام</button>
-        </div>
-        <div class="big">
-          <button id="smallerBtn"><i data-icon="smaller"></i>أصغر</button>
-          <button id="biggerBtn"><i data-icon="bigger"></i>أكبر</button>
-          <button id="colorBtn"><i data-icon="palette"></i>اللون</button>
-          <button id="repeatBtn" class="gold"><i data-icon="repeat"></i>كرّر في الكل</button>
-          <button id="unrepeatBtn"><i data-icon="unlink"></i>فك التكرار</button>
-          <button id="delBtn" class="danger"><i data-icon="trash"></i>مسح</button>
-          <button id="moreItemBtn"><i data-icon="more"></i>المزيد</button>
-        </div>
-      </div>
-    </div>
+    </main>
   </div>
 
-  <!-- ======================= SHEETS ======================= -->
+  <!-- ============ dialogs ============ -->
   <div id="sheetBack" hidden></div>
   <div id="sheetCrop" class="sheet" hidden>
     <div class="sheetHead"><b>حدّد العبارة</b><button class="sheetClose">✕</button></div>
@@ -122,72 +211,10 @@
       <div id="cropBox"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>
     </div>
     <div class="row">
-      <button id="cropAuto" class="btn">✨ تلقائي</button>
+      <button id="cropAuto" class="btn ghost">✨ تلقائي</button>
       <button id="cropAll" class="btn ghost">الصفحة كلها</button>
     </div>
-    <button id="cropAdd" class="btn big primary">➕ ضيف العبارة</button>
-  </div>
-
-  <div id="sheetText" class="sheet" hidden>
-    <div class="sheetHead"><b>كتابة English</b><button class="sheetClose">✕</button></div>
-    <textarea id="enText" dir="ltr" rows="2" placeholder="Baby"></textarea>
-    <select id="enFont"></select>
-    <div id="fontPreview" class="fontPreview" dir="ltr">Baby</div>
-    <label class="btn ghost small file"><input id="fontFile" type="file" accept=".ttf,.otf,.woff" hidden>➕ ضيف خط من عندك (TTF / OTF)</label>
-    <button id="enAdd" class="btn big primary">➕ ضيف الكتابة</button>
-  </div>
-
-  <div id="sheetLib" class="sheet tall" hidden>
-    <div class="sheetHead"><b>أيقونات وعبارات</b><button class="sheetClose">✕</button></div>
-    <div id="libGrid" class="libGrid"></div>
-  </div>
-
-  <div id="sheetColor" class="sheet" hidden>
-    <div class="sheetHead"><b>اللون</b><button class="sheetClose">✕</button></div>
-    <div id="colorList" class="chips"></div>
-  </div>
-
-  <div id="sheetAddPage" class="sheet tall" hidden>
-    <div class="sheetHead"><b>صفحة جديدة</b><button class="sheetClose">✕</button></div>
-    <div id="addPageList" class="list"></div>
-  </div>
-
-  <div id="sheetMoreTools" class="sheet" hidden>
-    <div class="sheetHead"><b>المزيد</b><button class="sheetClose">✕</button></div>
-    <div class="grid3">
-      <button id="addLogoBtn"><i data-icon="logo"></i>لوجو la mer</button>
-      <button id="multiBtn"><i data-icon="select"></i>تحديد كذا عنصر</button>
-      <button id="guidesBtn"><i data-icon="eyeOff"></i>إخفاء الخط السماوي</button>
-      <button id="flipAllBtn"><i data-icon="mirror"></i>عرض مقلوب (زي الطباعة)</button>
-      <button id="pageAddBtn"><i data-icon="pageAdd"></i>صفحة جديدة</button>
-      <button id="pageDupBtn"><i data-icon="pageCopy"></i>نسخ الصفحة</button>
-      <button id="pageDelBtn" class="danger"><i data-icon="pageDel"></i>مسح الصفحة</button>
-    </div>
-  </div>
-
-  <div id="sheetMoreItem" class="sheet" hidden>
-    <div class="sheetHead"><b>المزيد</b><button class="sheetClose">✕</button></div>
-    <div class="grid3">
-      <button id="rotR"><i data-icon="rotR"></i>لف يمين</button>
-      <button id="rotL"><i data-icon="rotL"></i>لف شمال</button>
-      <button id="rot0"><i data-icon="rot0"></i>من غير لف</button>
-      <button id="flipHBtn"><i data-icon="flipH"></i>قلب أفقي</button>
-      <button id="flipVBtn"><i data-icon="flipV"></i>قلب رأسي</button>
-      <button id="dupBtn"><i data-icon="copy"></i>نسخة</button>
-      <button id="frontBtn"><i data-icon="up"></i>لقدّام</button>
-      <button id="backBtn"><i data-icon="down"></i>لورا</button>
-      <button id="editTextBtn"><i data-icon="edit"></i>عدّل الكلام</button>
-      <button id="resetCropBtn"><i data-icon="fit"></i>ملّي الشكل</button>
-      <button id="groupBtn"><i data-icon="group"></i>اجمعهم</button>
-      <button id="ungroupBtn"><i data-icon="ungroup"></i>فك الجمع</button>
-    </div>
-  </div>
-
-  <div id="sheetExport" class="sheet" hidden>
-    <div class="sheetHead"><b>الطباعة</b><button class="sheetClose">✕</button></div>
-    <p class="hint">الكتابة واللوجو بيتقلبوا مرايا لوحدهم (ما عدا كروت التوزيع). الخط السماوي مش بيطلع.</p>
-    <button id="exportMirrored" class="btn big primary"><i data-icon="printer" data-size="20"></i> PDF للطباعة (مقلوب)</button>
-    <button id="exportPlain" class="btn big ghost"><i data-icon="download" data-size="20"></i> PDF من غير قلب</button>
+    <button id="cropAdd" class="btn primary">ضيف العبارة</button>
   </div>
 
   <div id="previewOverlay" hidden>

@@ -3,7 +3,8 @@
 // All sizes are in mm, page origin = top-left.
 import { MM, loadBytes, rememberBytes, rasterPdf, inkBox, pdfjsDoc, textToPdfContent, contentToPdfBytes,
   exportPdf, parseSvgPath, hexToRgb, rgbToCmyk } from './pdfutil.js';
-import { uid, putBlob, saveProject } from './store.js';
+import { uid, putBlob, saveProject, listProjects, getProject, deleteProject, listTemplates, saveTemplate, deleteTemplate } from './store.js';
+import { importTemplate } from './importtpl.js';
 import { fillIcons } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,7 +17,7 @@ let pageIdx = 0;
 let sel = new Set(); // selected item ids
 let multi = false;
 let showGuides = true;
-let onHome = null;
+let tool = null; // open tool in the rail (null = rail closed)
 
 const view = { scale: 2, ox: 0, oy: 0 }; // css px per mm, page origin offset (css px)
 let canvas, ctx, dpr = 1;
@@ -90,7 +91,7 @@ let saveTimer = null;
 function changed() {
   pushHistory();
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => saveProject(doc).catch(console.error), 600);
+  saveTimer = setTimeout(() => { if (hasContent()) saveProject(doc).catch(console.error); }, 600);
   draw();
   updatePanel();
 }
@@ -99,6 +100,9 @@ function changed() {
 function placeInFirstCell(it) {
   const pg = page();
   const c = firstCell(pg);
+  if (!c) { // empty page (no template yet): middle of the page
+    it.w = r2(Math.min(80, 60 / it.aspect)); it.cx = pg.w / 2; it.cy = pg.h / 2; return;
+  }
   const tb = c.d.textBox || { x: c.d.w * 0.2, y: c.d.h * 0.2, w: c.d.w * 0.6, h: c.d.h * 0.6 };
   it.w = r2(Math.min(tb.w, tb.h / it.aspect) * 0.9);
   it.cx = r2(c.x + tb.x + tb.w / 2);
@@ -238,7 +242,7 @@ function openTextSheet(it) {
   if (it) $('enFont').value = it.font;
   $('enAdd').textContent = it ? '✔️ عدّل الكتابة' : '➕ ضيف الكتابة';
   updateFontPreview();
-  openSheet('sheetText');
+  openTool('en');
 }
 function updateFontPreview() {
   const v = $('enFont').value;
@@ -311,9 +315,9 @@ async function addImage(file) {
   const pg = page();
   const c = firstCell(pg);
   const aspect = bmp.height / bmp.width;
-  const it = { kind: 'image', name: file.name, src, aspect, cell: c.i };
-  coverCell(it, c);
-  it.cx = r2(c.cx + (it.offX || 0)); it.cy = r2(c.cy + (it.offY || 0));
+  const it = { kind: 'image', name: file.name, src, aspect, cell: c ? c.i : -1 };
+  if (c) { coverCell(it, c); it.cx = r2(c.cx + (it.offX || 0)); it.cy = r2(c.cy + (it.offY || 0)); }
+  else { it.w = 80; it.cx = pg.w / 2; it.cy = pg.h / 2; }
   addItem(it, false);
 }
 // photo fills the guide shape; on printed frames (no guide) it fits the text area instead
@@ -364,7 +368,7 @@ function drawNow(g, cw, ch, v, k, opt) {
   const pg = page();
   const mirror = opt.mirror === null ? mirrorOn(pg) : opt.mirror && pg.flip !== false;
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.fillStyle = opt.bg || '#e9e6e1';
+  g.fillStyle = opt.bg || '#232323';
   g.fillRect(0, 0, cw, ch);
   const s = v.scale * k;
   const px = (x) => (v.ox + x * v.scale) * k, py = (y) => (v.oy + y * v.scale) * k;
@@ -436,19 +440,24 @@ function drawNow(g, cw, ch, v, k, opt) {
   }
 }
 
+let lastStageW = 0;
 function resizeCanvas() {
   const wrap = $('stage');
   dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   canvas.width = Math.round(wrap.clientWidth * dpr);
   canvas.height = Math.round(wrap.clientHeight * dpr);
+  // the stage width changed (phone rotated, window resized): show the whole page again
+  if (doc && Math.abs(wrap.clientWidth - lastStageW) > 40) { lastStageW = wrap.clientWidth; fitWidth(); return; }
   draw();
 }
+// show the whole page, centred
 export function fitWidth() {
   const wrap = $('stage');
   const pg = page();
-  view.scale = (wrap.clientWidth - 24) / pg.w;
-  view.ox = 12;
-  view.oy = 12;
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  view.scale = Math.min((W - 24) / pg.w, (H - 70) / pg.h);
+  view.ox = (W - pg.w * view.scale) / 2;
+  view.oy = Math.max(12, (H - 50 - pg.h * view.scale) / 2);
   draw();
   zoomLabel();
 }
@@ -460,7 +469,7 @@ function zoomBy(f, cxPx, cyPx) {
   view.ox = cxPx - mx * view.scale; view.oy = cyPx - my * view.scale;
   draw(); zoomLabel();
 }
-function zoomLabel() { $('zoomVal').textContent = Math.round((view.scale / ((($('stage').clientWidth || 360) - 24) / page().w)) * 100) + '%'; }
+function zoomLabel() { const st = $('stage'); if (!$('zoomVal') || !doc) return; const fit = Math.min((st.clientWidth - 24) / page().w, (st.clientHeight - 70) / page().h); $('zoomVal').textContent = Math.round((view.scale / fit) * 100) + '%'; }
 
 // ================================================================ hit testing + gestures
 function toMM(e) {
@@ -560,7 +569,8 @@ const selected = () => page().items.filter((x) => sel.has(x.id));
 
 function actRepeat() {
   const pg = page();
-  if (!sel.size) return;
+  if (!sel.size) { toast('اختار العنصر الأول (من «تحديد»)'); return; }
+  if (!cellsOf(pg).length) { toast('اختار قالب الأول (حبات أو بار أو مقاس مخصص)'); return; }
   for (const it of selected()) {
     if (it.repeat) continue;
     const c = it.kind === 'image' ? cellsOf(pg)[it.cell || 0] : nearestCell(pg, it.cx, it.cy);
@@ -604,6 +614,7 @@ function actResetCrop() {
   const pg = page();
   for (const it of selected()) if (it.kind === 'image') {
     const c = it.repeat ? firstCell(pg) : cellsOf(pg)[it.cell || 0];
+    if (!c) continue;
     coverCell(it, c); it.rot = 0;
     if (it.repeat) { it.cx = it.offX || 0; it.cy = it.offY || 0; } else { it.cx = r2(c.cx + (it.offX || 0)); it.cy = r2(c.cy + (it.offY || 0)); }
   }
@@ -612,106 +623,6 @@ function actResetCrop() {
 function cmykOf(hex) {
   const p = CFG.colors.find((c) => c.hex.toLowerCase() === hex.toLowerCase());
   return p?.cmyk || rgbToCmyk(hexToRgb(hex));
-}
-
-// ================================================================ panels
-let toastTimer;
-function toast(msg) {
-  const t = $('toast');
-  t.textContent = msg; t.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), 2600);
-}
-
-function updateSteps() {
-  const items = doc.pages.flatMap((p) => p.items).filter((x) => x.kind !== 'logo');
-  const done = [items.length > 0, items.some((x) => x.repeat) || (items.length > 0 && doc.pages.every((p) => p.positions.length < 2)), previewSeen, exported];
-  const now = done.indexOf(false);
-  document.querySelectorAll('#steps button').forEach((b, i) => { b.classList.toggle('done', done[i]); b.classList.toggle('now', i === now); });
-}
-
-function updatePanel() {
-  if (!doc) return;
-  updateSteps();
-  $('undoBtn').disabled = histIdx <= 0;
-  $('redoBtn').disabled = histIdx >= hist.length - 1;
-  $('mirrorBadge').hidden = !mirrorOn(page());
-  const its = selected();
-  $('toolsPanel').hidden = its.length > 0;
-  $('itemPanel').hidden = its.length === 0;
-  $('multiBtn').classList.toggle('on', multi);
-  $('guidesBtn').classList.toggle('on', !showGuides);
-  $('flipAllBtn').classList.toggle('on', !!doc?.mirror);
-  $('flipAllBtn').disabled = page().flip === false;
-  if (!its.length) return;
-  const it = its[0];
-  $('itemName').textContent = its.length > 1 ? `${its.length} عناصر` : it.name || '';
-  $('itemSize').textContent = its.length > 1 ? '' : `${r2(it.w)} × ${r2(it.w * it.aspect)} مم`;
-  const allRep = its.every((x) => x.repeat);
-  $('repeatBtn').hidden = allRep;
-  $('unrepeatBtn').hidden = !its.some((x) => x.repeat);
-  $('colorBtn').hidden = its.every((x) => x.kind === 'image');
-  $('editTextBtn').hidden = !(its.length === 1 && it.kind === 'text');
-  $('resetCropBtn').hidden = !its.some((x) => x.kind === 'image');
-  $('groupBtn').hidden = its.length < 2 || its.every((x) => x.group && x.group === its[0].group);
-  $('ungroupBtn').hidden = !its.some((x) => x.group);
-  $('repeatState').textContent = allRep ? '🔁 متكرر في كل الحبات' : '';
-}
-
-function renderPageTabs() {
-  const bar = $('pageTabs');
-  bar.innerHTML = '';
-  doc.pages.forEach((pg, i) => {
-    const b = document.createElement('button');
-    b.textContent = 'صفحة ' + (i + 1);
-    b.className = i === pageIdx ? 'on' : '';
-    b.onclick = () => { pageIdx = i; sel.clear(); renderPageTabs(); fitWidth(); updatePanel(); };
-    bar.appendChild(b);
-  });
-  const add = document.createElement('button');
-  add.textContent = '＋ صفحة';
-  add.onclick = () => openSheet('sheetAddPage');
-  bar.appendChild(add);
-}
-
-function buildColorSheet() {
-  const wrap = $('colorList');
-  wrap.innerHTML = '';
-  const mk = (label, hex, c) => {
-    const b = document.createElement('button');
-    b.className = 'chip';
-    b.innerHTML = hex ? `<span class="dot" style="background:${hex}"></span>${label}` : label;
-    b.onclick = () => { actColor(c); closeSheets(); };
-    wrap.appendChild(b);
-  };
-  mk('↺ اللون الأصلي', null, null);
-  for (const c of CFG.colors) mk(c.name, c.hex, c);
-  const l = document.createElement('label');
-  l.className = 'chip';
-  l.innerHTML = '<input type="color" value="#7a3cff"> لون تاني';
-  l.querySelector('input').addEventListener('change', (e) => { const hex = e.target.value; actColor({ hex, cmyk: rgbToCmyk(hexToRgb(hex)) }); closeSheets(); });
-  wrap.appendChild(l);
-}
-
-function buildLibrarySheet() {
-  const grid = $('libGrid');
-  grid.innerHTML = '';
-  for (const li of CFG.library.items) {
-    const b = document.createElement('button');
-    b.className = 'libItem';
-    b.innerHTML = `<img src="${li.thumb}" alt="" loading="lazy">`;
-    b.onclick = () => { addLibraryItem(li); closeSheets(); };
-    grid.appendChild(b);
-  }
-}
-
-export function openSheet(id) {
-  document.querySelectorAll('.sheet').forEach((s) => (s.hidden = s.id !== id));
-  $('sheetBack').hidden = false;
-}
-export function closeSheets() {
-  document.querySelectorAll('.sheet').forEach((s) => (s.hidden = true));
-  $('sheetBack').hidden = true;
 }
 
 // ================================================================ preview + export
@@ -730,15 +641,15 @@ async function showPreview() {
   const once = () => drawNow(g, cv.width, cv.height, v, k, { selection: false, guides: true, mirror: false, bg: '#fff' });
   once();
   setTimeout(once, 500); setTimeout(once, 1500); // sharper rasters arrive later
-  previewSeen = true; updatePanel();
 }
 
-// print PDF: mirrored automatically (pages with flip:false, like cards, never)
-async function doExport(mirrored) {
-  closeSheets();
+// print PDF = exactly what the screen shows (flipped only after «قلب الكل»), no cyan guides
+async function doExport() {
+  const mirrored = !!doc.mirror;
+  if (!doc.pages.some((p) => p.positions.length || p.items.length)) { toast('الصفحة فاضية'); return; }
   toast('بيتعمل ملف الطباعة…');
   try {
-    const inst = doc.pages.map((pg) => pg.items.flatMap((it) => instancesOf(pg, it, mirrored && pg.flip !== false)));
+    const inst = doc.pages.map((pg) => pg.items.flatMap((it) => instancesOf(pg, it, mirrorOn(pg))));
     const bytes = await exportPdf(doc, inst, cmykOf);
     const blob = new Blob([bytes], { type: 'application/pdf' });
     const a = document.createElement('a');
@@ -746,42 +657,235 @@ async function doExport(mirrored) {
     a.download = `lamer-${(doc.name || 'sheet').replace(/[\\/:*?"<>|]+/g, '-')}.pdf`;
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    exported = true; updatePanel();
     toast(`✅ ملف الطباعة اتعمل (${doc.pages.length} صفحة${mirrored ? ' · مقلوب' : ''})`);
   } catch (e) { console.error(e); alert('مشكلة في التصدير: ' + e.message); }
 }
 
+
+// ================================================================ UI: top bar + right rail
+const hasContent = () => doc.pages.some((p) => p.positions.length || p.items.length);
+let toastTimer;
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), 2600);
+}
+const narrow = () => window.innerWidth < 600;
+
+// open / close a tool in the rail (tapping the open tool again closes the rail)
+export function openTool(name) {
+  tool = name;
+  updatePanel();
+}
+function toggleTool(name) { openTool(tool === name ? null : name); }
+// on a phone the open rail covers the page: close it after something was added
+function afterAdd() { if (narrow()) openTool(null); }
+
+function updatePanel() {
+  if (!doc) return;
+  const rail = $('rail');
+  rail.classList.toggle('open', !!tool);
+  rail.querySelectorAll('.tool[data-t]').forEach((b) => b.classList.toggle('on', b.dataset.t === tool));
+  document.querySelectorAll('.pnl').forEach((p) => (p.hidden = p.id !== 'p-' + tool));
+  $('undoBtn').disabled = histIdx <= 0;
+  $('redoBtn').disabled = histIdx >= hist.length - 1;
+  const pg = page();
+  $('mirrorBadge').hidden = !mirrorOn(pg);
+  $('flipState').textContent = doc.mirror ? 'الحالة: مقلوب (مرايا) — الـ PDF هيطلع مقلوب' : 'الحالة: عادي — الـ PDF هيطلع عادي';
+  $('flipGo').textContent = doc.mirror ? 'رجّع عادي' : 'اقلب الكل أفقي';
+  $('guidesGo').textContent = showGuides ? 'إخفاء الخط السماوي' : 'إظهار الخط السماوي';
+  $('multiGo').textContent = multi ? 'اقفل التحديد المتعدد' : 'ابدأ التحديد المتعدد';
+  $('emptyHint').hidden = !!(pg.positions.length || pg.items.length);
+  // selected item panel
+  const its = selected();
+  $('selNone').hidden = its.length > 0;
+  $('selBox').hidden = its.length === 0;
+  $('repNone').hidden = its.length > 0;
+  $('repBox').hidden = its.length === 0;
+  if (its.length) {
+    const it = its[0];
+    $('itemName').textContent = its.length > 1 ? `${its.length} عناصر` : it.name || '';
+    $('itemSize').textContent = its.length > 1 ? '' : `${r2(it.w)} × ${r2(it.w * it.aspect)} مم`;
+    $('editTextBtn').hidden = !(its.length === 1 && it.kind === 'text');
+    $('resetCropBtn').hidden = !its.some((x) => x.kind === 'image');
+    $('groupBtn').hidden = its.length < 2 || its.every((x) => x.group && x.group === its[0].group);
+    $('ungroupBtn').hidden = !its.some((x) => x.group);
+    const allRep = its.every((x) => x.repeat);
+    $('repeatGo').hidden = allRep;
+    $('unrepeatGo').hidden = !its.some((x) => x.repeat);
+    $('repState').textContent = allRep ? '✔️ متكرر في كل الحبات. أي تعديل بيتطبق على الكل.' : `هيتكرر في ${cellsOf(pg).length || 0} مكان.`;
+  }
+}
+
+function renderPageTabs() {
+  const bar = $('pageTabs');
+  bar.innerHTML = '';
+  doc.pages.forEach((pg, i) => {
+    const b = document.createElement('button');
+    b.className = 'tab' + (i === pageIdx ? ' on' : '');
+    b.textContent = 'صفحة ' + (i + 1);
+    b.onclick = () => { if (i === pageIdx) return; pageIdx = i; sel.clear(); renderPageTabs(); fitWidth(); updatePanel(); };
+    bar.appendChild(b);
+  });
+  const add = document.createElement('button');
+  add.className = 'tab'; add.textContent = '＋'; add.title = 'صفحة جديدة فاضية';
+  add.onclick = () => { doc.pages.push(blankPage()); pageIdx = doc.pages.length - 1; sel.clear(); renderPageTabs(); fitWidth(); changed(); };
+  bar.appendChild(add);
+}
+
+export function openSheet(id) {
+  document.querySelectorAll('.sheet').forEach((s) => (s.hidden = s.id !== id));
+  $('sheetBack').hidden = false;
+}
+export function closeSheets() {
+  document.querySelectorAll('.sheet').forEach((s) => (s.hidden = true));
+  $('sheetBack').hidden = true;
+}
+
+// ---------------- templates: put a product (beads / bars) on the current page
+const blankPage = () => ({ w: 210, h: 297, flip: true, designs: {}, positions: [], items: [] });
+function pageFromTemplate(tp, flip) {
+  const pg = JSON.parse(JSON.stringify(tp));
+  pg.flip = flip !== false;
+  pg.items = [];
+  for (const [key, d] of Object.entries(pg.designs)) {
+    if (!d.logo) continue; // the template's own la mer logo, repeated like in the sample PDF
+    pg.items.push({ id: uid(), kind: 'logo', name: 'لوجو la mer', src: CFG.logoFile, aspect: d.logo.h / d.logo.w, w: d.logo.w,
+      cx: r2(d.logo.x + d.logo.w / 2 - d.w / 2), cy: r2(d.logo.y + d.logo.h / 2 - d.h / 2), rot: 0, repeat: true, repeatKey: key });
+  }
+  return pg;
+}
+function applyProduct(prod) {
+  const cur = page();
+  if (cur.items.some((x) => x.kind !== 'logo') && !confirm('الصفحة دي فيها شغل. تحط القالب الجديد مكانها؟ (الشغل اللي عليها هيتمسح)')) return;
+  const pages = prod.pages.map((p) => pageFromTemplate(p, prod.flip));
+  doc.pages.splice(pageIdx, 1, ...pages);
+  if (/^(صفحة|شغل) /.test(doc.name) || !doc.named) { doc.name = prod.name; $('docName').textContent = doc.name; }
+  sel.clear();
+  renderPageTabs(); fitWidth(); changed();
+  toast(pages.length > 1 ? `اتحط في ${pages.length} صفحات` : 'اتحط القالب ✔️');
+  afterAdd();
+}
+const info = (p) => p.pages.map((pg) => {
+  const ds = [...new Set(pg.positions.map((x) => x[2]))].map((k) => pg.designs[k]);
+  return `${pg.positions.length} × ${ds.map((d) => `${Math.round(d.w)}×${Math.round(d.h)}`).join('/')}`;
+}).join(' + ');
+async function renderTemplates() {
+  const list = $('tplList');
+  list.innerHTML = '';
+  const user = await listTemplates();
+  for (const p of [...CFG.products, ...user]) {
+    const row = document.createElement('div');
+    row.className = 'li';
+    row.innerHTML = `<button class="liMain"><b></b><small>${info(p)} مم</small></button>${p.user ? '<button class="liX" title="مسح">✕</button>' : ''}`;
+    row.querySelector('b').textContent = (p.user ? '⭐ ' : '') + p.name;
+    row.querySelector('.liMain').onclick = () => applyProduct(p);
+    if (p.user) row.querySelector('.liX').onclick = async () => { if (confirm(`تمسح القالب «${p.name}»؟`)) { await deleteTemplate(p.id); renderTemplates(); } };
+    list.appendChild(row);
+  }
+}
+
+// ---------------- custom size
+function customProduct() {
+  const w = +$('cW').value * 10, h = +$('cH').value * 10, gap = +$('cGap').value || 0;
+  const count = Math.max(0, Math.floor(+$('cCount').value || 0));
+  const shape = $('cShape').value, withLogo = $('cLogo').value === '1';
+  const PW = 210, PH = 297, margin = 8; // page margin (mm)
+  if (!(w > 0 && h > 0)) return null;
+  const cols = Math.floor((PW - 2 * margin + gap) / (w + gap)), rows = Math.floor((PH - 2 * margin + gap) / (h + gap));
+  if (cols < 1 || rows < 1) return null;
+  const n = count > 0 ? Math.min(count, cols * rows) : cols * rows;
+  const uc = Math.min(cols, n), ur = Math.ceil(n / cols);
+  const x0 = (PW - (uc * w + (uc - 1) * gap)) / 2, y0 = (PH - (ur * h + (ur - 1) * gap)) / 2;
+  const positions = [];
+  for (let i = 0; i < n; i++) positions.push([r2(x0 + (i % cols) * (w + gap)), r2(y0 + Math.floor(i / cols) * (h + gap)), 'A']);
+  const k = 0.5523, rx = w / 2, ry = h / 2;
+  const guide = shape === 'circle'
+    ? `M0 ${ry} C0 ${r2(ry - k * ry)} ${r2(rx - k * rx)} 0 ${rx} 0 C${r2(rx + k * rx)} 0 ${w} ${r2(ry - k * ry)} ${w} ${ry} C${w} ${r2(ry + k * ry)} ${r2(rx + k * rx)} ${h} ${rx} ${h} C${r2(rx - k * rx)} ${h} 0 ${r2(ry + k * ry)} 0 ${ry} Z`
+    : `M0 0 L${w} 0 L${w} ${h} L0 ${h} Z`;
+  const ins = shape === 'circle' ? 0.17 : 0.1;
+  const tb = { x: r2(w * ins), y: r2(h * ins), w: r2(w * (1 - 2 * ins)), h: r2(h * (1 - 2 * ins)) };
+  let logo = null;
+  if (withLogo) {
+    const lw = r2(Math.min(8.7, w * 0.18)), lh = r2((lw * 7.41) / 8.7);
+    logo = { x: r2((w - lw) / 2), y: r2(h - lh - Math.max(2, h * (shape === 'circle' ? 0.06 : 0.04))), w: lw, h: lh };
+    tb.h = r2(Math.min(tb.h, logo.y - 1.5 - tb.y));
+  }
+  return { id: 'custom', name: `مقاس ${w / 10}×${h / 10} سم`, flip: true, pages: [{ w: PW, h: PH, designs: { A: { w, h, guide, logo, textBox: tb } }, positions }] };
+}
+function customInfo() { const p = customProduct(); $('cInfo').textContent = p ? `${p.pages[0].positions.length} في الورقة` : 'المقاس ده مش بيدخل في A4'; }
+
+// ---------------- my files (saved projects)
+async function renderFiles() {
+  const list = $('fileList');
+  const ps = (await listProjects()).filter((p) => p.id !== doc.id);
+  list.innerHTML = ps.length ? '' : '<p class="hint">مفيش شغل تاني محفوظ.</p>';
+  for (const p of ps) {
+    const row = document.createElement('div');
+    row.className = 'li';
+    const when = new Date(p.updated).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    row.innerHTML = `<button class="liMain"><b></b><small>${p.pages.length} صفحة · ${when}</small></button><button class="liX" title="مسح">✕</button>`;
+    row.querySelector('b').textContent = p.name;
+    row.querySelector('.liMain').onclick = async () => { openDoc(await getProject(p.id), CFG); };
+    row.querySelector('.liX').onclick = async () => { if (confirm(`تمسح «${p.name}»؟`)) { await deleteProject(p.id); renderFiles(); } };
+    list.appendChild(row);
+  }
+}
+export function newDoc() {
+  const d = new Date();
+  return { id: uid(), name: `شغل ${d.getDate()}/${d.getMonth() + 1}`, mirror: false, pages: [blankPage()] };
+}
+
+function buildColorList() {
+  const wrap = $('colorList');
+  wrap.innerHTML = '';
+  const mk = (label, hex, c) => {
+    const b = document.createElement('button');
+    b.className = 'sw' + (hex ? '' : ' reset');
+    b.title = label;
+    if (hex) b.style.background = hex; else b.textContent = '↺';
+    b.onclick = () => { if (!sel.size) { toast('اختار العنصر الأول'); return; } actColor(c); };
+    wrap.appendChild(b);
+  };
+  mk('اللون الأصلي', null, null);
+  for (const c of CFG.colors) mk(c.name, c.hex, c);
+  $('colorPick').addEventListener('change', (e) => { if (!sel.size) { toast('اختار العنصر الأول'); return; } const hex = e.target.value; actColor({ hex, cmyk: rgbToCmyk(hexToRgb(hex)) }); });
+}
+function buildLibrary() {
+  const grid = $('libGrid');
+  grid.innerHTML = '';
+  for (const li of CFG.library.items) {
+    const b = document.createElement('button');
+    b.className = 'libItem';
+    b.innerHTML = `<img src="${li.thumb}" alt="" loading="lazy">`;
+    b.onclick = () => { addLibraryItem(li); afterAdd(); };
+    grid.appendChild(b);
+  }
+}
+
 // ================================================================ open / wiring
-export function openDoc(d, cfg, homeFn) {
-  doc = d; CFG = cfg; onHome = homeFn;
+export function openDoc(d, cfg) {
+  doc = d; if (cfg) CFG = cfg;
   pageIdx = 0; sel.clear(); multi = false;
-  $('home').hidden = true; $('editor').hidden = false;
   $('docName').textContent = doc.name;
-  resetHistory(); previewSeen = false; exported = false;
+  resetHistory();
   renderPageTabs();
   fillFontSelect();
   resizeCanvas();
   fitWidth();
-  updatePanel();
-}
-
-export function addPageFromTemplate(tplPage) {
-  const pg = JSON.parse(JSON.stringify(tplPage));
-  pg.items = pg.items || [];
-  doc.pages.push(pg);
-  pageIdx = doc.pages.length - 1;
-  sel.clear();
-  renderPageTabs(); fitWidth(); changed();
+  openTool(null);
+  try { localStorage.setItem('lamer.lastDoc', doc.id); } catch { /* ignore */ }
 }
 export const currentDoc = () => doc;
-export function duplicateCurrentPage() {
+function duplicateCurrentPage() {
   const pg = JSON.parse(JSON.stringify(page()));
   pg.items.forEach((it) => (it.id = uid()));
-  doc.pages.push(pg); pageIdx = doc.pages.length - 1; sel.clear();
+  doc.pages.splice(pageIdx + 1, 0, pg); pageIdx++; sel.clear();
   renderPageTabs(); fitWidth(); changed();
 }
 function deleteCurrentPage() {
-  if (doc.pages.length < 2) { alert('لازم يفضل صفحة واحدة على الأقل.'); return; }
+  if (doc.pages.length < 2) { if (confirm('تفضّي الصفحة؟')) { doc.pages[0] = blankPage(); sel.clear(); renderPageTabs(); fitWidth(); changed(); } return; }
   if (!confirm('تمسح الصفحة دي؟')) return;
   doc.pages.splice(pageIdx, 1); pageIdx = Math.max(0, pageIdx - 1); sel.clear();
   renderPageTabs(); fitWidth(); changed();
@@ -796,69 +900,76 @@ export function initEditor(cfg) {
   initCropDrag();
   loadUserFonts();
   for (const f of CFG.fonts) if (!f.user) { const ff = new FontFace(f.name, `url(${f.file})`); ff.load().then(() => document.fonts.add(ff)).catch(() => {}); }
-  buildColorSheet();
-  buildLibrarySheet();
+  buildColorList();
+  buildLibrary();
+  renderTemplates();
   fillIcons();
 
   const on = (id, fn) => $(id).addEventListener('click', fn);
-  on('homeBtn', () => { saveProject(doc).finally(() => onHome && onHome()); });
-  on('docName', () => { const n = prompt('اسم الشغل', doc.name); if (n) { doc.name = n; $('docName').textContent = n; changed(); } });
-  on('zoomIn', () => zoomBy(1.25)); on('zoomOut', () => zoomBy(0.8)); on('zoomFit', fitWidth);
-  on('previewBtn', showPreview);
-  on('previewClose', () => ($('previewOverlay').hidden = true));
-  on('printBtn', () => openSheet('sheetExport'));
-  on('exportMirrored', () => doExport(true));
-  on('exportPlain', () => doExport(false));
-  on('undoBtn', undo); on('redoBtn', redo);
-  on('moreToolsBtn', () => openSheet('sheetMoreTools'));
-  on('moreItemBtn', () => openSheet('sheetMoreItem'));
-  on('pageAddBtn', () => openSheet('sheetAddPage'));
-  document.querySelectorAll('#steps button').forEach((b) => b.addEventListener('click', () => {
-    const st = +b.dataset.step;
-    if (st === 1) toast('اختار تحت: عربي أو English أو أيقونات أو صورة');
-    else if (st === 2) {
-      const it = page().items.find((x) => x.kind !== 'logo' && !x.repeat);
-      if (it) { sel = new Set([it.id]); draw(); updatePanel(); toast('ظبط العنصر في أول حباية، وبعدين «كرّر في الكل»'); }
-      else toast(page().items.some((x) => x.kind !== 'logo') ? 'كله متكرر ✔️' : 'ضيف كتابة الأول');
-    } else if (st === 3) showPreview();
-    else openSheet('sheetExport');
+  // rail tools
+  document.querySelectorAll('#rail .tool[data-t]').forEach((b) => b.addEventListener('click', () => {
+    const t = b.dataset.t;
+    if (t === 'files' && tool !== 'files') renderFiles();
+    toggleTool(t);
   }));
+  on('railToggle', () => openTool(tool ? null : 'sel'));
+  // top bar
+  on('docName', () => { const n = prompt('اسم الشغل', doc.name); if (n) { doc.name = n; doc.named = true; $('docName').textContent = n; changed(); } });
+  on('undoBtn', undo); on('redoBtn', redo);
+  on('exportBtn', doExport);
+  on('zoomIn', () => zoomBy(1.25)); on('zoomOut', () => zoomBy(0.8)); on('zoomFit', fitWidth);
+  on('previewClose', () => ($('previewOverlay').hidden = true));
   on('sheetBack', closeSheets);
   document.querySelectorAll('.sheetClose').forEach((b) => b.addEventListener('click', closeSheets));
-
-  // tools
-  on('addCalliBtn', () => $('calliFile').click());
-  $('calliFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) startCalligraphy(f).catch((er) => alert(er.message)); });
-  on('addTextBtn', () => openTextSheet(null));
-  on('addIconBtn', () => openSheet('sheetLib'));
-  on('addLogoBtn', () => { closeSheets(); addLogo(); });
-  on('addImageBtn', () => $('imageFile').click());
-  $('imageFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) addImage(f).catch((er) => alert('مشكلة في الصورة: ' + er.message)); });
-  on('multiBtn', () => { closeSheets(); multi = !multi; updatePanel(); toast(multi ? 'دوس على العناصر اللي عايز تختارها' : 'التحديد المتعدد اتقفل'); });
-  on('guidesBtn', () => { closeSheets(); showGuides = !showGuides; updatePanel(); draw(); });
-  on('flipAllBtn', () => { closeSheets(); doc.mirror = !doc.mirror; toast(doc.mirror ? 'ده شكل الطباعة (مقلوب). ملف الـ PDF بيتقلب لوحده.' : 'رجعت للعرض العادي'); changed(); });
-  on('pageDupBtn', () => { closeSheets(); duplicateCurrentPage(); });
-  on('pageDelBtn', () => { closeSheets(); deleteCurrentPage(); });
-  // buttons inside the "more" sheet for an item close the sheet after acting
-  document.querySelectorAll('#sheetMoreItem .grid3 button').forEach((b) => b.addEventListener('click', () => { if (b.id !== 'editTextBtn') closeSheets(); }));
-
-  // text sheet
+  // templates + custom size + files
+  on('importBtn', () => $('importFile').click());
+  $('importFile').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = '';
+    if (!f) return;
+    const name = prompt('اسم القالب', f.name.replace(/\.pdf$/i, ''));
+    if (!name) return;
+    try {
+      toast('بيتقري…');
+      const t = await importTemplate(new Uint8Array(await f.arrayBuffer()), name);
+      await saveTemplate(t);
+      renderTemplates();
+      toast(t.note === 'no-ai' ? 'اتضاف (الملف مش من Illustrator، فالصفحة كلها خلفية)' : `اتضاف ✔️ ${info(t)}`);
+    } catch (er) { console.error(er); alert('مقدرتش أقرا الملف: ' + er.message); }
+  });
+  ['cW', 'cH', 'cGap', 'cCount', 'cShape', 'cLogo'].forEach((id) => $(id).addEventListener('input', customInfo));
+  customInfo();
+  on('cGo', () => { const p = customProduct(); if (!p) { toast('المقاس ده مش بيدخل في A4'); return; } applyProduct(p); });
+  on('newDocBtn', () => { openDoc(newDoc(), CFG); toast('صفحة جديدة فاضية'); });
+  // add things
+  on('arPick', () => $('calliFile').click());
+  $('calliFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) startCalligraphy(f).then(() => afterAdd()).catch((er) => alert(er.message)); });
+  on('imgPick', () => $('imageFile').click());
+  $('imageFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) addImage(f).then(afterAdd).catch((er) => alert('مشكلة في الصورة: ' + er.message)); });
+  on('logoGo', () => { addLogo().then(afterAdd); });
   $('enFont').addEventListener('change', updateFontPreview);
   $('enText').addEventListener('input', updateFontPreview);
   $('fontFile').addEventListener('change', (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) addUserFont(f); });
-  on('enAdd', () => applyText().catch((e) => alert(e.message)));
-
-  // item panel
-  on('doneBtn', () => { sel.clear(); multi = false; updatePanel(); draw(); });
-  on('repeatBtn', actRepeat); on('unrepeatBtn', actUnrepeat);
+  on('enAdd', () => applyText().then(afterAdd).catch((e) => alert(e.message)));
+  // whole-page tools
+  on('repeatGo', actRepeat); on('unrepeatGo', actUnrepeat);
+  on('flipGo', () => { doc.mirror = !doc.mirror; toast(doc.mirror ? 'كله اتقلب مرايا — الـ PDF هيطلع كده' : 'رجع عادي'); changed(); });
+  on('guidesGo', () => { showGuides = !showGuides; updatePanel(); draw(); });
+  on('multiGo', () => { multi = !multi; updatePanel(); toast(multi ? 'دوس على العناصر اللي عايزها' : 'التحديد المتعدد اتقفل'); });
+  on('previewGo', () => { showPreview(); });
+  on('pageDupBtn', duplicateCurrentPage); on('pageDelBtn', deleteCurrentPage);
+  // selected item
   on('smallerBtn', () => actScale(0.95)); on('biggerBtn', () => actScale(1.05));
   on('rotL', () => actRotate(-15)); on('rotR', () => actRotate(15)); on('rot0', () => { for (const it of selected()) it.rot = 0; changed(); });
   on('flipHBtn', () => actFlip('flipH')); on('flipVBtn', () => actFlip('flipV'));
   on('dupBtn', actDuplicate); on('delBtn', actDelete);
   on('frontBtn', () => actOrder(true)); on('backBtn', () => actOrder(false));
   on('groupBtn', () => actGroup(true)); on('ungroupBtn', () => actGroup(false));
-  on('colorBtn', () => openSheet('sheetColor'));
   on('editTextBtn', () => openTextSheet(selected()[0]));
   on('resetCropBtn', actResetCrop);
-  window.addEventListener('keydown', (e) => { if ((e.key === 'Delete' || e.key === 'Backspace') && sel.size && document.activeElement === document.body) actDelete(); });
+  on('deselBtn', () => { sel.clear(); multi = false; updatePanel(); draw(); });
+  window.addEventListener('keydown', (e) => {
+    if (document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
+    if ((e.key === 'Delete' || e.key === 'Backspace') && sel.size) actDelete();
+    if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
+  });
 }
