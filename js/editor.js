@@ -44,7 +44,32 @@ function nearestCell(pg, x, y) {
 }
 
 // every place an item is drawn (repeated items: once per cell)
+// «نقشة سلاب»: the item tiled in rows like bricks (every 2nd row shifted half a step),
+// filling every bead (cut by its outline) or, on a page without beads, the whole page.
+function patternAreas(pg, mirror) {
+  const cells = cellsOf(pg);
+  if (!cells.length) return [{ x: 0, y: 0, W: pg.w, H: pg.h, cell: null, clip: { d: `M0 0 L${pg.w} 0 L${pg.w} ${pg.h} L0 ${pg.h} Z`, ox: 0, oy: 0, page: true } }];
+  return cells.map((c) => ({ x: c.x, y: c.y, W: c.d.w, H: c.d.h, cell: c, clip: cellClip(pg, c, mirror) }));
+}
+function patternInstances(pg, it, mirror) {
+  const out = [];
+  const p = it.pattern, w = it.w, h = it.w * it.aspect;
+  const sx = w + p.gx, sy = h + p.gy, m = mirror ? -1 : 1;
+  const rot = mirror ? -(it.rot || 0) : it.rot || 0, flipH = mirror ? !it.flipH : !!it.flipH;
+  for (const a of patternAreas(pg, mirror)) {
+    const cx0 = a.x + a.W / 2 + m * it.cx, cy0 = a.y + a.H / 2 + it.cy;
+    const r0 = Math.floor((a.y - h - cy0) / sy), r1 = Math.ceil((a.y + a.H + h - cy0) / sy);
+    for (let r = r0; r <= r1; r++) {
+      const y = cy0 + r * sy, off = m * (Math.abs(r) % 2) * (sx / 2);
+      const c0 = Math.floor((a.x - w - cx0 - off) / sx), c1 = Math.ceil((a.x + a.W + w - cx0 - off) / sx);
+      for (let c = c0; c <= c1; c++) out.push({ item: it, cx: cx0 + off + c * sx, cy: y, rot, flipH, flipV: !!it.flipV, cell: a.cell, clip: a.clip });
+    }
+  }
+  return out;
+}
+
 export function instancesOf(pg, it, mirror) {
+  if (it.pattern) return patternInstances(pg, it, mirror);
   const out = [];
   const cells = cellsOf(pg);
   if (it.repeat) {
@@ -426,6 +451,11 @@ function drawNow(g, cw, ch, v, k, opt) {
     g.strokeStyle = '#d98a1c'; g.lineWidth = 1.5 * k; g.setLineDash([5 * k, 4 * k]);
     for (const it of pg.items) {
       if (!sel.has(it.id)) continue;
+      if (it.pattern) {
+        g.setTransform(1, 0, 0, 1, 0, 0);
+        for (const a of patternAreas(pg, mirror)) g.strokeRect(px(a.x), py(a.y), a.W * s, a.H * s);
+        continue;
+      }
       for (const ins of instancesOf(pg, it, mirror)) {
         const w = it.w * s, h = it.w * it.aspect * s;
         g.setTransform(1, 0, 0, 1, 0, 0);
@@ -572,7 +602,7 @@ function actRepeat() {
   if (!sel.size) { toast('اختار العنصر الأول (من «تحديد»)'); return; }
   if (!cellsOf(pg).length) { toast('اختار قالب الأول (حبات أو بار أو مقاس مخصص)'); return; }
   for (const it of selected()) {
-    if (it.repeat) continue;
+    if (it.repeat || it.pattern) continue;
     const c = it.kind === 'image' ? cellsOf(pg)[it.cell || 0] : nearestCell(pg, it.cx, it.cy);
     it.cx = r2(it.cx - c.cx); it.cy = r2(it.cy - c.cy);
     it.repeat = true; it.repeatKey = null;
@@ -592,6 +622,24 @@ function actUnrepeat() {
   }
   changed();
 }
+function actPattern(on) {
+  const its = selected();
+  if (!its.length) { toast('اختار الكلمة الأول (من «تحديد»)'); return; }
+  for (const it of its) {
+    if (on) {
+      const h = it.w * it.aspect;
+      it.pattern = { gx: r2(Math.max(2, it.w * 0.35)), gy: r2(Math.max(2, h * 0.6)) };
+      it.repeat = false; it.repeatKey = null; it.cx = 0; it.cy = 0;
+    } else {
+      delete it.pattern;
+      const c = firstCell(page());
+      it.cx = c ? c.cx : page().w / 2; it.cy = c ? c.cy : page().h / 2;
+    }
+  }
+  if (on) { fitWidth(); toast(cellsOf(page()).length ? 'النقشة اتعملت جوه كل حباية' : 'النقشة ملت الصفحة'); }
+  changed();
+}
+function actGap(axis, v) { for (const it of selected()) if (it.pattern) it.pattern[axis] = v; changed(); }
 function actScale(f) { for (const it of selected()) it.w = r2(Math.max(1, it.w * f)); changed(); }
 function actRotate(d) { for (const it of selected()) it.rot = ((it.rot || 0) + d + 540) % 360 - 180; changed(); }
 function actFlip(axis) { for (const it of selected()) it[axis] = !it[axis]; changed(); }
@@ -699,6 +747,15 @@ function updatePanel() {
   $('emptyHint').hidden = !!(pg.positions.length || pg.items.length);
   // selected item panel
   const its = selected();
+  const pat = its.find((x) => x.pattern);
+  $('patNone').hidden = its.length > 0;
+  $('patBox').hidden = its.length === 0;
+  $('patOn').hidden = !!pat; $('patOff').hidden = !pat; $('patGaps').hidden = !pat;
+  if (pat) {
+    $('gx').value = pat.pattern.gx; $('gxVal').textContent = pat.pattern.gx + ' مم';
+    $('gy').value = pat.pattern.gy; $('gyVal').textContent = pat.pattern.gy + ' مم';
+  }
+  $('patWhere').textContent = cellsOf(pg).length ? `النقشة هتتعمل جوه كل حباية (${cellsOf(pg).length}).` : 'الصفحة من غير حبات: النقشة هتملا الصفحة كلها.';
   $('selNone').hidden = its.length > 0;
   $('selBox').hidden = its.length === 0;
   $('repNone').hidden = its.length > 0;
@@ -952,6 +1009,12 @@ export function initEditor(cfg) {
   on('enAdd', () => applyText().then(afterAdd).catch((e) => alert(e.message)));
   // whole-page tools
   on('repeatGo', actRepeat); on('unrepeatGo', actUnrepeat);
+  on('patOn', () => actPattern(true)); on('patOff', () => actPattern(false));
+  // spacing sliders: live while dragging, saved once at the end
+  for (const ax of ['gx', 'gy']) {
+    $(ax).addEventListener('input', (e) => { const v = +e.target.value; $(ax + 'Val').textContent = v + ' مم'; for (const it of selected()) if (it.pattern) it.pattern[ax] = v; draw(); });
+    $(ax).addEventListener('change', (e) => actGap(ax, +e.target.value));
+  }
   on('flipGo', () => { doc.mirror = !doc.mirror; toast(doc.mirror ? 'كله اتقلب مرايا — الـ PDF هيطلع كده' : 'رجع عادي'); changed(); });
   on('guidesGo', () => { showGuides = !showGuides; updatePanel(); draw(); });
   on('multiGo', () => { multi = !multi; updatePanel(); toast(multi ? 'دوس على العناصر اللي عايزها' : 'التحديد المتعدد اتقفل'); });

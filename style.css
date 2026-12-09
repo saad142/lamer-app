@@ -132,3 +132,8 @@ select { margin-bottom: 6px; }
 .pvHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 6px; }
 .pvHead .btn { width: auto; margin: 0; background: #eee; color: #111; border-color: #ddd; }
 #previewCanvas { display: block; margin: 0 auto; }
+
+/* pattern spacing */
+.lbl { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 10px; }
+.lbl b { color: var(--ink); font-weight: 600; }
+.slider { width: 100%; height: 30px; accent-color: var(--gold); }

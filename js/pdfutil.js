@@ -242,7 +242,8 @@ export async function exportPdf(doc, pagesInstances, colorsCmyk) {
       // page point of the centre (PDF y up), rotation (screen clockwise = PDF clockwise -> negative)
       // canvas: T(c)·R(rot)·S(flip)  ->  PDF (y up): T(c')·R(-rot)·S(flip)
       const base = mul(mul(T(ins.cx * MM, (PH - ins.cy) * MM), R(-ins.rot)), S(ins.flipH ? -1 : 1, ins.flipV ? -1 : 1));
-      if (ins.clip) {
+      const clipIt = ins.clip && !ins.clip.page;
+      if (clipIt) {
         ops.push(pushGraphicsState());
         for (const c of parseSvgPath(ins.clip.d)) {
           const P = (x, y) => [(ins.clip.ox + x) * MM, (PH - ins.clip.oy - y) * MM];
@@ -263,7 +264,7 @@ export async function exportPdf(doc, pagesInstances, colorsCmyk) {
         const name = page.node.newXObject('X', e.ref);
         put(name, mul(base, mul(S(W / e.width, H / e.height), T(-e.width / 2, -e.height / 2))));
       }
-      if (ins.clip) ops.push(popGraphicsState());
+      if (clipIt) ops.push(popGraphicsState());
     }
     page.pushOperators(...ops);
   }

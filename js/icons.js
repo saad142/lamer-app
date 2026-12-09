@@ -1,5 +1,6 @@
 // Simple line icons (24x24, stroke = currentColor). Used as <i data-icon="name"></i> in the HTML.
 const P = {
+  pattern: '<path d="M3 6h4M10 6h4M17 6h4M5 12h4M12 12h4M19 12h2M3 18h4M10 18h4M17 18h4"/>',
   cursor: '<path d="M5 3l14 8-6 2-2 6z"/>',
   layout: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="2.5"/><circle cx="15.5" cy="8.5" r="2.5"/><circle cx="8.5" cy="15.5" r="2.5"/><circle cx="15.5" cy="15.5" r="2.5"/>',
   folder: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
