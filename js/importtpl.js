@@ -4,8 +4,8 @@
 //  - printed frames (art around each design) -> frame assets
 //  - the la mer logo -> logo position
 // Same logic as tools/ai-extract/make-assets.mjs (used for the built-in templates).
-import { uid, putBlob } from './store.js';
-import { rememberBytes } from './pdfutil.js';
+import { uid, putBlob } from './store.js?v=20261223-1650';
+import { rememberBytes } from './pdfutil.js?v=20261223-1650';
 
 const { PDFDocument, PDFName, PDFDict, PDFRawStream, decodePDFRawStream } = window.PDFLib;
 const MM = 72 / 25.4;

@@ -2,10 +2,10 @@
 // logo, images), ACTION -> REPEAT into every bead/bar, and one-tap "flip all" for printing.
 // All sizes are in mm, page origin = top-left.
 import { MM, loadBytes, rememberBytes, rasterPdf, inkBox, pdfjsDoc, textToPdfContent, contentToPdfBytes,
-  exportPdf, parseSvgPath, hexToRgb, rgbToCmyk } from './pdfutil.js';
-import { uid, putBlob, saveProject, listProjects, getProject, deleteProject, listTemplates, saveTemplate, deleteTemplate } from './store.js';
-import { importTemplate } from './importtpl.js';
-import { fillIcons } from './icons.js';
+  exportPdf, parseSvgPath, hexToRgb, rgbToCmyk } from './pdfutil.js?v=20261223-1650';
+import { uid, putBlob, saveProject, listProjects, getProject, deleteProject, listTemplates, saveTemplate, deleteTemplate } from './store.js?v=20261223-1650';
+import { importTemplate } from './importtpl.js?v=20261223-1650';
+import { fillIcons } from './icons.js?v=20261223-1650';
 
 const $ = (id) => document.getElementById(id);
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -950,10 +950,10 @@ const info = (p) => p.pages.map((pg) => {
 // One time only (Saad asked, 2026-12-23): remove the medium round bar that was imported as a plain
 // background, without its outline. The built-in «بار دائري وسط (بدون زخرفة)» is the working one.
 async function removeBrokenMediumBar() {
-  const KEY = 'lamer.fix.mediumBar';
+  const KEY = 'lamer.fix.mediumBar2';
   try {
     if (localStorage.getItem(KEY)) return;
-    const bad = (await listTemplates()).filter((t) => t.user && t.note === 'no-ai' && /دائري/.test(t.name) && /وسط/.test(t.name));
+    const bad = (await listTemplates()).filter((t) => t.user && t.note === 'no-ai' && /وسط/.test(t.name.normalize('NFC')));
     for (const t of bad) await deleteTemplate(t.id);
     localStorage.setItem(KEY, '1');
     if (bad.length) toast('اتمسحت نسخة البار الوسط القديمة ✔️ استخدم «بار دائري وسط (بدون زخرفة)»');
@@ -1092,6 +1092,7 @@ export function initEditor(cfg) {
   buildLibrary();
   removeBrokenMediumBar().then(renderTemplates);
   fillIcons();
+  $('appVer').textContent = 'نسخة التطبيق: ' + (document.documentElement.dataset.v || 'تجربة');
 
   const on = (id, fn) => $(id).addEventListener('click', fn);
   // rail tools
@@ -1123,7 +1124,7 @@ export function initEditor(cfg) {
   $('importFile').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
-    const name = prompt('اسم القالب', f.name.replace(/\.pdf$/i, ''));
+    const name = prompt('اسم القالب', f.name.normalize('NFC').replace(/\.pdf$/i, '')); // iPhone file names split «ئ» in two
     if (!name) return;
     try {
       toast('بيتقري…');

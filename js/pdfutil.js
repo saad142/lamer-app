@@ -1,7 +1,7 @@
 // PDF helpers: load sources, rasterise for the screen, recolour (vector), English text -> vector,
 // and the final vector A4 export.
 import * as pdfjsLib from '../lib/pdf.min.mjs';
-import { getBlob } from './store.js';
+import { getBlob } from './store.js?v=20261223-1650';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../lib/pdf.worker.min.mjs', import.meta.url).href;
 export { pdfjsLib };
@@ -18,7 +18,7 @@ export async function loadBytes(src) {
   if (bytesCache.has(src)) return bytesCache.get(src);
   let b;
   if (src.startsWith('blob:')) b = await getBlob(src.slice(5));
-  else { const r = await fetch(src); if (!r.ok) throw new Error('مش لاقي ' + src); b = new Uint8Array(await r.arrayBuffer()); }
+  else { const r = await fetch(src, { cache: 'no-cache' }); if (!r.ok) throw new Error('مش لاقي ' + src); b = new Uint8Array(await r.arrayBuffer()); }
   if (!b) throw new Error('الملف مش موجود على الجهاز: ' + src);
   bytesCache.set(src, b);
   return b;
