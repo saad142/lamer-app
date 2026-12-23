@@ -494,8 +494,9 @@
        "w": 142.83,
        "h": 94.57,
        "frame": "assets/bar-rect-baby-p1-A.pdf",
+       "flipFrame": true,
        "logo": {
-        "x": 66.23,
+        "x": 66.94,
         "y": 83.04,
         "w": 9.66,
         "h": 8.23
@@ -511,8 +512,9 @@
        "w": 142.83,
        "h": 94.57,
        "frame": "assets/bar-rect-baby-p1-B.pdf",
+       "flipFrame": true,
        "logo": {
-        "x": 65.83,
+        "x": 67.34,
         "y": 81.32,
         "w": 9.66,
         "h": 8.23

@@ -228,13 +228,14 @@ export async function exportPdf(doc, pagesInstances, colorsCmyk) {
     const page = out.addPage([pg.w * MM, PH * MM]);
     const ops = [];
     const put = (name, m) => ops.push(pushGraphicsState(), concatTransformationMatrix(...m), drawObject(name), popGraphicsState());
-    // frames (never mirrored)
+    // frames (not mirrored, except designs marked flipFrame, e.g. the flowers photo)
     for (const [px, py, key] of pg.positions) {
       const d = pg.designs[key];
       if (!d.frame) continue;
       const e = await embedSrc(d.frame, 0, null, null);
       const name = page.node.newXObject('F', e.ref);
-      put(name, [(d.w * MM) / e.width, 0, 0, (d.h * MM) / e.height, px * MM, (PH - py - d.h) * MM]);
+      const fx = d.flipFrame && doc.mirror && pg.flip !== false, sx = (d.w * MM) / e.width;
+      put(name, [fx ? -sx : sx, 0, 0, (d.h * MM) / e.height, (fx ? px + d.w : px) * MM, (PH - py - d.h) * MM]);
     }
     for (const ins of pagesInstances[pi]) {
       const it = ins.item;

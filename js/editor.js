@@ -409,7 +409,12 @@ function drawNow(g, cw, ch, v, k, opt) {
   for (const c of cells) {
     if (!c.d.frame) continue;
     const r = rasterFor(c.d.frame, 0, null, null, c.d.w * s);
-    if (r) g.drawImage(r, px(c.x), py(c.y), c.d.w * s, c.d.h * s);
+    if (!r) continue;
+    g.save();
+    g.translate(px(c.x), py(c.y));
+    if (mirror && c.d.flipFrame) { g.translate(c.d.w * s, 0); g.scale(-1, 1); } // flowers photo turns with the text
+    g.drawImage(r, 0, 0, c.d.w * s, c.d.h * s);
+    g.restore();
   }
   // items
   for (const it of pg.items) {
