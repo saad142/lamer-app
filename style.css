@@ -79,7 +79,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .btn input[type=color] { width: 28px; height: 22px; border: 0; padding: 0; background: none; }
 .row { display: flex; gap: 6px; }
 .row .btn { flex: 1; }
-select, textarea, input[type=number] { width: 100%; font: inherit; font-size: 16px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: #111; }
+select, textarea, input[type=number], input[type=text] { width: 100%; font: inherit; font-size: 16px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: #fff; color: #111; }
 textarea { resize: vertical; margin-bottom: 6px; }
 select { margin-bottom: 6px; }
 .grid2 { display: grid; grid-template-columns: 1fr; gap: 8px; }

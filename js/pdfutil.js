@@ -199,7 +199,7 @@ export const R = (deg) => { const a = (deg * Math.PI) / 180; return [Math.cos(a)
 // instances: [{item, cx, cy (mm page), flipH, clip: {d, ox, oy} | null}] per page, built by the editor
 export async function exportPdf(doc, pagesInstances, colorsCmyk) {
   const out = await PDFDocument.create();
-  out.setTitle('la mer – ' + (doc.name || ''));
+  out.setTitle(doc.name || '');
   out.setCreator('la mer sheet maker');
   const embCache = new Map();
   async function embedSrc(src, pageIndex, crop, cmyk) {

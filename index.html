@@ -78,7 +78,7 @@
 
         <section id="p-sel" class="pnl" hidden>
           <h4>تحديد</h4>
-          <p id="selNone" class="hint">دوس على أي عنصر في الصفحة عشان تختاره. اسحبه بصباعك عشان تحرّكه، واسحب الدايرة اللي في الركن عشان تكبّره.</p>
+          <p id="selNone" class="hint">دوس على أي عنصر في الصفحة عشان تختاره. اسحبه بصباعك عشان تحرّكه، واسحب الدايرة اللي في الركن عشان تكبّره، والدايرة البرتقالي اللي فوقه عشان تميّله.</p>
           <div id="selBox">
             <div class="itemHead"><b id="itemName"></b><small id="itemSize"></small></div>
             <div class="g3">
@@ -190,7 +190,7 @@
 
         <section id="p-preview" class="pnl" hidden>
           <h4>معاينة للزبون</h4>
-          <p class="hint">بتفتح الشيت كبير من غير تحديد ومش مقلوب، عشان تاخد screenshot.</p>
+          <p class="hint">بتفتح كل الصفحات جنب بعض، من غير تحديد ومش مقلوبة، عشان تاخد screenshot.</p>
           <button id="previewGo" class="btn primary">افتح المعاينة</button>
         </section>
 
@@ -233,6 +233,14 @@
       <button id="cropAll" class="btn ghost">الصفحة كلها</button>
     </div>
     <button id="cropAdd" class="btn primary">ضيف العبارة</button>
+  </div>
+
+  <div id="sheetExport" class="sheet" hidden>
+    <div class="sheetHead"><b>اسم ملف الـ PDF</b><button class="sheetClose">✕</button></div>
+    <form id="exportForm">
+      <input id="pdfName" type="text" autocomplete="off" enterkeyhint="done" placeholder="مثلًا: بار لوجو فهد">
+      <button class="btn primary">نزّل الـ PDF</button>
+    </form>
   </div>
 
   <div id="previewOverlay" hidden>

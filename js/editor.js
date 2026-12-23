@@ -148,7 +148,7 @@ function addItem(it, place = true) {
   if (place) placeInFirstCell(it);
   if (it.kind === 'image') page().items.unshift(it); // photos go behind text / logo
   else page().items.push(it);
-  sel = new Set([it.id]);
+  sel = new Set([it.id]); activeCell = null;
   const c0 = it.kind === 'image' ? cellsOf(page())[it.cell || 0] : nearestCell(page(), it.cx, it.cy);
   if (c0 && cellsOf(page()).length > 1) zoomToCell(c0);
   changed();
@@ -390,19 +390,20 @@ export function draw() {
 }
 
 function drawNow(g, cw, ch, v, k, opt) {
-  const pg = page();
+  const pg = opt.pg || page();
   const mirror = opt.mirror === null ? mirrorOn(pg) : opt.mirror && pg.flip !== false;
   g.setTransform(1, 0, 0, 1, 0, 0);
-  g.fillStyle = opt.bg || '#232323';
-  g.fillRect(0, 0, cw, ch);
+  if (!opt.flat) { g.fillStyle = '#232323'; g.fillRect(0, 0, cw, ch); }
   const s = v.scale * k;
   const px = (x) => (v.ox + x * v.scale) * k, py = (y) => (v.oy + y * v.scale) * k;
   // page
   g.save();
-  g.shadowColor = 'rgba(0,0,0,.18)'; g.shadowBlur = 12 * k;
+  if (!opt.flat) { g.shadowColor = 'rgba(0,0,0,.18)'; g.shadowBlur = 12 * k; }
   g.fillStyle = '#fff';
   g.fillRect(px(0), py(0), pg.w * s, pg.h * s);
   g.restore();
+  g.save();
+  if (opt.flat) { g.beginPath(); g.rect(px(0), py(0), pg.w * s, pg.h * s); g.clip(); } // nothing spills onto the next page
   const cells = cellsOf(pg);
   // frames
   for (const c of cells) {
@@ -467,7 +468,86 @@ function drawNow(g, cw, ch, v, k, opt) {
       }
     }
     g.restore();
+    drawRotHandle(g, k, px, py);
   }
+  g.restore();
+}
+
+// ---------------- rotate by hand: round handle above the selected item (one bead only)
+const ROT_GAP = 30; // css px between the item and the handle
+let activeCell = null; // the bead that was touched last
+let rotDrag = null; // while turning: { below, angle }
+function rotTarget() {
+  const pg = page(), its = selected().filter((x) => !x.pattern);
+  if (!its.length) return null;
+  const list = instancesOf(pg, its[its.length - 1], mirrorOn(pg));
+  const first = firstCell(pg);
+  return list.find((n) => n.cell && n.cell.i === activeCell) || list.find((n) => n.cell && first && n.cell.i === first.i) || list[0];
+}
+// centre of the handle and of the item edge it hangs from (mm)
+function rotHandle() {
+  const n = rotTarget();
+  if (!n) return null;
+  const a = ((n.rot || 0) * Math.PI) / 180, h = (n.item.w * n.item.aspect) / 2;
+  const at = (d) => ({ x: n.cx - d * Math.sin(a), y: n.cy + d * Math.cos(a) });
+  const L = h + ROT_GAP / view.scale;
+  let below = false;
+  if (rotDrag) below = rotDrag.below;
+  else { // no room above on the screen: hang it below
+    const p = at(-L), sx = view.ox + p.x * view.scale, sy = view.oy + p.y * view.scale, st = $('stage');
+    below = sx < 14 || sy < 14 || sx > st.clientWidth - 14 || sy > st.clientHeight - 14;
+  }
+  const m = below ? 1 : -1;
+  return { ins: n, below, ...at(m * L), edge: at(m * h) };
+}
+function drawRotHandle(g, k, px, py) {
+  const hd = rotHandle();
+  if (!hd) return;
+  const x = px(hd.x), y = py(hd.y);
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.strokeStyle = '#d98a1c'; g.lineWidth = 1.5 * k;
+  g.beginPath(); g.moveTo(px(hd.edge.x), py(hd.edge.y)); g.lineTo(x, y); g.stroke();
+  g.fillStyle = '#d98a1c';
+  g.beginPath(); g.arc(x, y, 12 * k, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#fff'; g.lineWidth = 1.8 * k; // round arrow
+  g.beginPath(); g.arc(x, y, 5.5 * k, -Math.PI * 0.35, Math.PI * 1.2); g.stroke();
+  const ax = x + 5.5 * k * Math.cos(-Math.PI * 0.35), ay = y + 5.5 * k * Math.sin(-Math.PI * 0.35);
+  g.beginPath(); g.moveTo(ax - 4 * k, ay - 1.5 * k); g.lineTo(ax, ay); g.lineTo(ax + 0.5 * k, ay - 4.5 * k); g.stroke();
+  if (rotDrag) { // the angle, next to the finger
+    const t = Math.round(rotDrag.angle) + '°';
+    g.font = `600 ${14 * k}px system-ui, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'ltr';
+    const ty = y + (hd.below ? 30 : -30) * k;
+    g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(x - 24 * k, ty - 12 * k, 48 * k, 24 * k);
+    g.fillStyle = '#fff'; g.fillText(t, x, ty);
+  }
+  g.restore();
+}
+const norm180 = (d) => ((((d + 180) % 360) + 360) % 360) - 180;
+function startRotate(p) {
+  const pg = page(), mirrored = mirrorOn(pg), hd = rotHandle();
+  const its = selected().filter((x) => !x.pattern);
+  const cell = hd.ins.cell ? hd.ins.cell.i : -1;
+  const parts = its.map((x) => { const l = instancesOf(pg, x, mirrored); const n = l.find((q) => q.cell && q.cell.i === cell) || l[0]; return { x, sx: n.cx, sy: n.cy, cx: x.cx, cy: x.cy, rot: x.rot || 0 }; });
+  // several items (Baby + name) turn together around their common centre
+  const c = { x: parts.reduce((a, o) => a + o.sx, 0) / parts.length, y: parts.reduce((a, o) => a + o.sy, 0) / parts.length };
+  const main = parts.find((o) => o.x.id === hd.ins.item.id);
+  rotDrag = { below: hd.below, angle: hd.ins.rot || 0 };
+  return { mode: 'rotate', parts, c, main, m: mirrored ? -1 : 1, a0: Math.atan2(p.y - c.y, p.x - c.x) };
+}
+function moveRotate(d, p) {
+  let deg = ((Math.atan2(p.y - d.c.y, p.x - d.c.x) - d.a0) * 180) / Math.PI; // turn on the screen
+  const shown = norm180(d.main.rot * d.m + deg);
+  const near = Math.round(shown / 90) * 90;
+  if (Math.abs(shown - near) < 3) deg += near - shown; // easy to get exactly straight
+  const a = (deg * Math.PI) / 180;
+  for (const o of d.parts) {
+    const vx = o.sx - d.c.x, vy = o.sy - d.c.y;
+    o.x.rot = Math.round(norm180(o.rot + d.m * deg) * 10) / 10;
+    o.x.cx = r2(o.cx + d.m * (vx * Math.cos(a) - vy * Math.sin(a) - vx));
+    o.x.cy = r2(o.cy + (vx * Math.sin(a) + vy * Math.cos(a) - vy));
+  }
+  rotDrag.angle = norm180(d.main.rot * d.m + deg);
 }
 
 let lastStageW = 0;
@@ -531,13 +611,17 @@ function initGestures() {
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic events */ }
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pts.size === 2) { // pinch zoom
+      if (rotDrag) { rotDrag = null; changed(); }
       const [a, b] = [...pts.values()];
       drag = { mode: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), s0: view.scale, ox0: view.ox, oy0: view.oy, m: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
       return;
     }
     const p = toMM(e);
+    const rh = sel.size ? rotHandle() : null;
+    if (rh && Math.hypot(p.x - rh.x, p.y - rh.y) < 18 / view.scale) { drag = startRotate(p); draw(); return; }
     const h = hit(p);
     if (h) {
+      activeCell = h.ins.cell ? h.ins.cell.i : null;
       const members = groupOf(h.it);
       if (multi) { members.forEach((m) => (sel.has(h.it.id) ? sel.delete(m.id) : sel.add(m.id))); }
       else if (!sel.has(h.it.id)) sel = new Set(members.map((m) => m.id));
@@ -581,11 +665,11 @@ function initGestures() {
       const d = Math.hypot(p.x - drag.ins.cx, p.y - drag.ins.cy);
       drag.it.w = r2(Math.max(1, drag.w0 * (d / drag.d0)));
       draw(); updatePanel();
-    }
+    } else if (drag.mode === 'rotate') { moveRotate(drag, toMM(e)); draw(); }
   });
   const end = (e) => {
     pts.delete(e.pointerId);
-    if (drag && (drag.mode === 'move' || drag.mode === 'scale')) changed();
+    if (drag && (drag.mode === 'move' || drag.mode === 'scale' || drag.mode === 'rotate')) { rotDrag = null; changed(); }
     if (pts.size < 2 && drag?.mode === 'pinch') drag = null;
     if (pts.size === 0) drag = null;
   };
@@ -674,27 +758,57 @@ function cmykOf(hex) {
 }
 
 // ================================================================ preview + export
-async function showPreview() {
-  const pg = page();
+// customer preview: ALL the pages next to each other in one picture (page 1 on the left)
+let previewTimer = null;
+function showPreview() {
   const ov = $('previewOverlay');
   ov.hidden = false;
+  let pages = doc.pages.filter((p) => p.positions.length || p.items.length); // skip empty pages
+  if (!pages.length) pages = [page()];
+  const n = pages.length, gap = n > 1 ? 8 : 0; // css px, the grey line between the pages
   const cv = $('previewCanvas');
+  const W = ov.clientWidth - 16, H = Math.max(200, ov.clientHeight - ov.querySelector('.pvHead').offsetHeight - 24);
+  const pw = Math.max(...pages.map((p) => p.w)), ph = Math.max(...pages.map((p) => p.h));
+  const fit = (cols) => { const rows = Math.ceil(n / cols); return Math.min((W - gap * (cols - 1)) / (cols * pw), (H - gap * (rows - 1)) / (rows * ph)); };
+  // up to 3 pages: one row. More: the grid that shows them biggest (always side by side)
+  let cols = n;
+  if (n > 3) for (let c = 2; c < n; c++) if (fit(c) > fit(cols)) cols = c;
+  const rows = Math.ceil(n / cols), scale = fit(cols);
+  const cw = cols * pw * scale + (cols - 1) * gap, ch = rows * ph * scale + (rows - 1) * gap;
   const k = Math.min(window.devicePixelRatio || 1, 3);
-  const W = ov.clientWidth - 16;
-  const v = { scale: W / pg.w, ox: 0, oy: 0 };
-  cv.style.width = W + 'px';
-  cv.style.height = pg.h * v.scale + 'px';
-  cv.width = Math.round(W * k); cv.height = Math.round(pg.h * v.scale * k);
+  cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+  cv.width = Math.round(cw * k); cv.height = Math.round(ch * k);
   const g = cv.getContext('2d');
-  const once = () => drawNow(g, cv.width, cv.height, v, k, { selection: false, guides: true, mirror: false, bg: '#fff' });
-  once();
-  setTimeout(once, 500); setTimeout(once, 1500); // sharper rasters arrive later
+  const paint = () => {
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#777'; g.fillRect(0, 0, cv.width, cv.height);
+    pages.forEach((pg, i) => {
+      const v = { scale, ox: (i % cols) * (pw * scale + gap), oy: Math.floor(i / cols) * (ph * scale + gap) };
+      drawNow(g, cv.width, cv.height, v, k, { pg, flat: true, selection: false, guides: true, mirror: false });
+    });
+  };
+  // paint again until every drawing / photo has arrived
+  clearTimeout(previewTimer);
+  let left = 60;
+  const loop = () => {
+    if (ov.hidden) return;
+    paint();
+    const busy = pending.size || pages.some((p) => p.items.some((it) => it.kind === 'image' && !imageEl(it.src).complete));
+    if (left-- > 0 && (busy || left > 57)) previewTimer = setTimeout(loop, 300);
+  };
+  loop();
 }
 
 // print PDF = exactly what the screen shows (flipped only after «قلب الكل»), no cyan guides
-async function doExport() {
+const cleanName = (n) => n.trim().replace(/\.pdf$/i, '').replace(/[\\/:*?"<>|\n]+/g, '-').trim();
+function askExport() {
+  if (!hasContent()) { toast('الصفحة فاضية'); return; }
+  $('pdfName').value = doc.name || '';
+  openSheet('sheetExport');
+  $('pdfName').focus(); $('pdfName').select();
+}
+async function doExport(fileName) {
   const mirrored = !!doc.mirror;
-  if (!doc.pages.some((p) => p.positions.length || p.items.length)) { toast('الصفحة فاضية'); return; }
   toast('بيتعمل ملف الطباعة…');
   try {
     const inst = doc.pages.map((pg) => pg.items.flatMap((it) => instancesOf(pg, it, mirrorOn(pg))));
@@ -702,7 +816,7 @@ async function doExport() {
     const blob = new Blob([bytes], { type: 'application/pdf' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `lamer-${(doc.name || 'sheet').replace(/[\\/:*?"<>|]+/g, '-')}.pdf`;
+    a.download = fileName + '.pdf'; // exactly the name the user typed
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
     toast(`✅ ملف الطباعة اتعمل (${doc.pages.length} صفحة${mirrored ? ' · مقلوب' : ''})`);
@@ -973,7 +1087,16 @@ export function initEditor(cfg) {
   // top bar
   on('docName', () => { const n = prompt('اسم الشغل', doc.name); if (n) { doc.name = n; doc.named = true; $('docName').textContent = n; changed(); } });
   on('undoBtn', undo); on('redoBtn', redo);
-  on('exportBtn', doExport);
+  on('exportBtn', askExport);
+  $('exportForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const n = cleanName($('pdfName').value);
+    if (!n) { $('pdfName').focus(); return; }
+    // the work gets the same name, so it is easy to find in «ملفاتي»
+    if (n !== doc.name) { doc.name = n; doc.named = true; $('docName').textContent = n; changed(); }
+    closeSheets();
+    doExport(n);
+  });
   on('zoomIn', () => zoomBy(1.25)); on('zoomOut', () => zoomBy(0.8)); on('zoomFit', fitWidth);
   on('previewClose', () => ($('previewOverlay').hidden = true));
   on('sheetBack', closeSheets);
