@@ -65,7 +65,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .rail.open .tool { width: auto; justify-content: flex-start; padding: 0 10px; }
 .rail.open .tool span { display: inline; }
 .rail.open .sep { width: auto; margin: 4px 6px; }
-.rail.open .panels { display: block; width: 150px; flex: none; height: calc(100% - 50px); overflow-y: auto; border-inline-start: 1px solid var(--line); padding: 10px; }
+.rail.open .panels { display: block; width: 149px; flex: none; height: calc(100% - 50px); overflow-y: auto; border-inline-start: 1px solid var(--line); padding: 10px; }
 .rail.open .toggle { width: 100%; margin: 0; height: 50px; border-top: 1px solid var(--line); border-radius: 0; }
 .rail.open .toggle svg { transform: scaleX(-1); }
 .pnl h4 { margin: 0 0 8px; font-size: 14px; }

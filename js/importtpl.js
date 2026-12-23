@@ -1,4 +1,4 @@
-// Import ANY Illustrator PDF as a template, in the browser.
+// Import an Illustrator or VectorCraft (phone app) PDF as a template, in the browser.
 // Illustrator saves its own data inside the PDF (AIPrivateData). From it we read:
 //  - cyan guides (paths made into guides)  -> beads / bars (cells)
 //  - printed frames (art around each design) -> frame assets
@@ -81,6 +81,66 @@ function parseAI(txt) {
   return { hdr, paths };
 }
 
+// ---------------------------------------------------------------- read VectorCraft data
+// VectorCraft keeps its own document as a JSON file attached to the PDF; guides are paths with
+// "guide": true. Convert it to the same path list that parseAI gives (y up, points).
+function vectorCraftDoc(d) {
+  for (const [, o] of d.context.enumerateIndirectObjects()) {
+    if (!(o instanceof PDFRawStream) || o.dict.get(PDFName.of('Type'))?.toString() !== '/EmbeddedFile') continue;
+    try {
+      const j = JSON.parse(new TextDecoder().decode(decodePDFRawStream(o).decode()));
+      if (j.format === 'vectorcraft' && j.document) return j.document;
+    } catch { /* another kind of attachment */ }
+  }
+  return null;
+}
+function parseVectorCraft(vc) {
+  const paths = []; let cid = 0;
+  const color = (paint) => {
+    const c = paint?.type === 'solid' && paint.color;
+    if (!c) return null;
+    if (c.model === 'cmyk') return `cmyk(${[c.c, c.m, c.y, c.k].join(',')})`;
+    if (c.model === 'rgb') return `rgb(${[c.r, c.g, c.b].join(',')})`;
+    return null;
+  };
+  const paintOf = (o) => {
+    const items = o.appearance?.items || [];
+    const st = items.find((i) => i.kind === 'stroke' && color(i.paint));
+    return { fill: color(items.find((i) => i.kind === 'fill')?.paint), stroke: st ? color(st.paint) : null, sw: st?.width || 1 };
+  };
+  const addPath = (o, compound, inherited) => {
+    let { fill, stroke, sw } = paintOf(o);
+    if (!fill && !stroke && inherited) ({ fill, stroke, sw } = inherited);
+    const subs = o.kind.path.subpaths.filter((s) => s.anchors.length > 1);
+    const c = compound || (subs.length > 1 ? ++cid : 0);
+    for (const s of subs) {
+      const P = (q) => [q[0], -q[1]];
+      const pts = [P(s.anchors[0].p)], d = [['M', ...pts[0]]];
+      const n = s.anchors.length;
+      for (let i = 1; i < n + (s.closed ? 1 : 0); i++) {
+        const a = s.anchors[i - 1], b = s.anchors[i % n], e = P(b.p);
+        if (!a.out && !b.in) { if (i < n) { pts.push(e); d.push(['L', ...e]); } continue; } // closing line: 'h' draws it
+        // like Illustrator, a missing handle is not counted as a point (findLogo looks at the count)
+        if (a.out) pts.push(P(a.out)); if (b.in) pts.push(P(b.in)); pts.push(e);
+        d.push(['C', ...P(a.out || a.p), ...P(b.in || b.p), ...e]);
+      }
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+      paths.push({ guide: !!o.kind.guide, compound: c, evenodd: false, op: fill ? (stroke ? 'b' : 'f') : stroke ? 's' : 'n', fill, stroke, sw,
+        d, closed: !!s.closed, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), n: pts.length });
+    }
+  };
+  const walk = (o, compound, inherited) => {
+    if (!o?.kind || o.hidden === true || o.visible === false) return;
+    if (o.kind.path) addPath(o, compound, inherited);
+    const isC = o.kind.type === 'compound';
+    for (const c of o.kind.children || []) walk(c, isC ? compound || cidFor(o) : compound, isC ? paintOf(o) : inherited);
+  };
+  const ids = new Map();
+  const cidFor = (o) => { if (!ids.has(o)) ids.set(o, ++cid); return ids.get(o); };
+  for (const l of vc.layers || []) walk(l, 0, null);
+  return { paths, boards: (vc.artboards || []).map(({ rect: r }) => [r.x0, -r.y1, r.x1, -r.y0]) };
+}
+
 function artboards(t, hdr) {
   const re = /%_(-?[\d.]+) (-?[\d.]+) \/RealPointRelToROrigin/g; const pts = []; let m;
   while ((m = re.exec(t))) pts.push([+m[1], +m[2]]);
@@ -158,8 +218,10 @@ export async function importTemplate(bytes, name) {
   const pages = [];
   const saveAsset = async (b) => { const id = 'tpl-' + uid(); await putBlob(id, b); rememberBytes('blob:' + id, b); return 'blob:' + id; };
 
-  if (!t) {
-    // not an Illustrator file: the whole page becomes the background, no beads
+  const vc = t ? null : vectorCraftDoc(d);
+
+  if (!t && !vc) {
+    // not an Illustrator / VectorCraft file: the whole page becomes the background, no beads
     const out = await PDFDocument.create();
     const [p] = await out.copyPages(d, [0]);
     out.addPage(p);
@@ -170,8 +232,10 @@ export async function importTemplate(bytes, name) {
     return { id: 'u-' + uid(), name, user: true, flip: true, pages, note: 'no-ai' };
   }
 
-  const { hdr, paths } = parseAI(t);
-  for (const ab of artboards(t, hdr)) {
+  let paths, boards;
+  if (vc) ({ paths, boards } = parseVectorCraft(vc));
+  else { const ai = parseAI(t); paths = ai.paths; boards = artboards(t, ai.hdr); }
+  for (const ab of boards) {
     const inAB = (p) => p.x0 >= ab[0] - 1 && p.x1 <= ab[2] + 1 && p.y0 >= ab[1] - 1 && p.y1 <= ab[3] + 1;
     const W = ab[2] - ab[0], H = ab[3] - ab[1];
     const on = paths.filter((p) => inAB(p) && !(p.guide && ((p.x1 - p.x0) < 1 || (p.y1 - p.y0) < 1)) && p.op !== 'n' && !((p.x1 - p.x0) > W * 0.95 && (p.y1 - p.y0) > H * 0.95));

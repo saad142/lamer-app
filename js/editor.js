@@ -947,6 +947,18 @@ const info = (p) => p.pages.map((pg) => {
   const ds = [...new Set(pg.positions.map((x) => x[2]))].map((k) => pg.designs[k]);
   return `${pg.positions.length} × ${ds.map((d) => `${Math.round(d.w)}×${Math.round(d.h)}`).join('/')}`;
 }).join(' + ');
+// One time only (Saad asked, 2026-12-23): remove the medium round bar that was imported as a plain
+// background, without its outline. The built-in «بار دائري وسط (بدون زخرفة)» is the working one.
+async function removeBrokenMediumBar() {
+  const KEY = 'lamer.fix.mediumBar';
+  try {
+    if (localStorage.getItem(KEY)) return;
+    const bad = (await listTemplates()).filter((t) => t.user && t.note === 'no-ai' && /دائري/.test(t.name) && /وسط/.test(t.name));
+    for (const t of bad) await deleteTemplate(t.id);
+    localStorage.setItem(KEY, '1');
+    if (bad.length) toast('اتمسحت نسخة البار الوسط القديمة ✔️ استخدم «بار دائري وسط (بدون زخرفة)»');
+  } catch (e) { console.error(e); }
+}
 async function renderTemplates() {
   const list = $('tplList');
   list.innerHTML = '';
@@ -1078,7 +1090,7 @@ export function initEditor(cfg) {
   for (const f of CFG.fonts) if (!f.user) { const ff = new FontFace(f.name, `url(${f.file})`); ff.load().then(() => document.fonts.add(ff)).catch(() => {}); }
   buildColorList();
   buildLibrary();
-  renderTemplates();
+  removeBrokenMediumBar().then(renderTemplates);
   fillIcons();
 
   const on = (id, fn) => $(id).addEventListener('click', fn);
@@ -1118,7 +1130,8 @@ export function initEditor(cfg) {
       const t = await importTemplate(new Uint8Array(await f.arrayBuffer()), name);
       await saveTemplate(t);
       renderTemplates();
-      toast(t.note === 'no-ai' ? 'اتضاف (الملف مش من Illustrator، فالصفحة كلها خلفية)' : `اتضاف ✔️ ${info(t)}`);
+      if (t.note === 'no-ai') alert('الملف ده مفيهوش outline نقدر نقراه (لازم يكون PDF محفوظ من Illustrator أو VectorCraft). اتضاف كخلفية بس، من غير الخط السماوي.');
+      else toast(`اتضاف ✔️ ${info(t)}`);
     } catch (er) { console.error(er); alert('مقدرتش أقرا الملف: ' + er.message); }
   });
   ['cW', 'cH', 'cGap', 'cCount', 'cShape', 'cLogo'].forEach((id) => $(id).addEventListener('input', customInfo));
